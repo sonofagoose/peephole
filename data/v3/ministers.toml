@@ -1,0 +1,108 @@
+# QUORUM v3.0 — Minister Chairs (SOURCE OF TRUTH for Minister data)
+#
+# Pillar: every power is TRADE-ONLY: once per round, targeting or granted to a
+# DIFFERENT Chair, never yourself. (Exception by design: Dispatch 05 SHADOW BROKER.)
+#
+# status: "canonical"   = part of the current v3 ruleset
+#         "provisional" = carried forward from an older version, not re-reviewed for v3
+# Edit here first, then update design/rules/quorum-v3.md (see design/workflows/rules-change.md).
+
+version = "3.0"
+
+[[minister]]
+chair = 1
+slug = "whip"
+name = "The Whip"
+status = "canonical"
+frequency = "once_per_round"
+power = "Grant another Living Chair +1 extra Ballot on the next Phase-1 election."
+notes = "v3: scope clarified to Living Phase-1 ballots only (cannot carry onto a Dead Chair in Red Parliament)."
+
+[[minister]]
+chair = 2
+slug = "spymaster"
+name = "The Spymaster"
+status = "canonical"
+frequency = "once_per_game"
+power = "ONCE PER GAME: let another Chair privately peek at the top 2 Dispatches right before the Investigator draws."
+notes = "The ONLY peeker in the game (v2 cut Archivist and Warden). v3 made it once per game to keep the Black File murky."
+
+[[minister]]
+chair = 3
+slug = "censor"
+name = "The Censor"
+status = "canonical"
+frequency = "once_per_round"
+power = "For another Chair: mute 1 player for the final 60s of The Court, OR suspend 1 active Decree for this round."
+notes = ""
+
+[[minister]]
+chair = 4
+slug = "envoy"
+name = "The Envoy"
+status = "canonical"
+frequency = "once_per_round"
+power = "For another Chair: swap 1 Chair off a full 3-seat Slate (replacing it with another eligible Chair), OR break a #2 Shield tie in their favor."
+notes = "v3 rewrite. Replaces the dead v1/v2 '4th Slate seat / waive 3-run cap' power."
+
+[[minister]]
+chair = 5
+slug = "prosecutor"
+name = "The Prosecutor"
+status = "canonical"
+frequency = "once_per_round"
+power = "For another Chair: BINDING LOCK. At 60s left in The Court, the Investigator must name 2 unprotected targets and MUST Cut one of those two."
+notes = "v3 rewrite. Was a non-binding 'name your top 2' info ping."
+
+[[minister]]
+chair = 6
+slug = "chancellor"
+name = "The Chancellor"
+status = "canonical"
+frequency = "once_per_round"
+power = "Immediately Repeal 1 active Decree on the Precedent Rail for another Chair."
+notes = ""
+
+[[minister]]
+chair = 7
+slug = "herald"
+name = "The Herald"
+status = "canonical"
+frequency = "once_per_round"
+power = "For another Chair: add 60s to The Court, OR slam the timer flat after the halfway mark to end The Court immediately."
+notes = ""
+
+# ---------------------------------------------------------------------------
+# Optional Chairs 8-10 for 8-10 player games. Carried from v2; NOT reviewed in v3.
+# See design/open-questions.md OQ-007 before playtesting these.
+# ---------------------------------------------------------------------------
+
+[[minister]]
+chair = 8
+slug = "treasurer"
+name = "The Treasurer"
+status = "provisional"
+frequency = "once_per_round"
+min_players = 8
+power = "Mint 1 extra Clean Seal for another Chair."
+notes = "v2 optional chair. Inflates the Seal economy; untested."
+
+[[minister]]
+chair = 9
+slug = "arbitrator"
+name = "The Arbitrator"
+status = "provisional"
+frequency = "once_per_round"
+min_players = 8
+power = "Give another Chair +1 vote in the next Gavel Call Perjury vote."
+notes = "v2 optional chair. Untested."
+
+[[minister]]
+chair = 10
+slug = "steward"
+name = "The Steward"
+status = "provisional"
+frequency = "once_per_round"
+min_players = 8
+power = "Swap another Chair's Ballot Slip after seeing who ran, before the dump."
+notes = "v2 optional chair. Conflicts with anonymous ballots and the Public Dump protocol. Likely needs a redesign (OQ-007)."

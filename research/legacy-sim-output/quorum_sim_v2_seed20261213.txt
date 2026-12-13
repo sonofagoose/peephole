@@ -1,0 +1,72 @@
+==============================================================================
+QUORUM v2.0 — EMPIRICAL MONTE CARLO & FUZZ STRESS TEST REPORT
+==============================================================================
+
+[1] STRUCTURAL FUZZ TEST (5,000 games per player count)
+   5p Pure Council: soft-locks = {'NO_LEGAL_CUT': 5}
+   6p Pure Council: soft-locks = {'NO_LEGAL_CUT': 1}
+   7p Pure Council: soft-locks = {'ALL_ELIGIBLE_HIT_RUNCAP_OR_BANNED': 18, 'NO_LEGAL_CUT': 4}
+  10p Pure Council: soft-locks = ZERO
+
+[2] ARCHETYPE WIN RATES — 5p & 7p MIXED TABLES (4,000 games each)
+    (Baseline expectation if perfectly balanced: 20.0% per seat in 5p, 14.3% per seat in 7p)
+
+  5p (STRATEGIC Jury) | Tie: 3.0% | 1-Vote: 25.3% | Blowout: 71.7% | Bookkeeping Overturn: 1.4%
+    DIPLOMAT     : Win  25.9%  | Reached Final 2:  33.5%
+    BACKSTABBER  : Win  16.4%  | Reached Final 2:  26.4%
+    PASSIVE_GOAT : Win   4.2%  | Reached Final 2:  71.6%
+    CHAOS        : Win  22.6%  | Reached Final 2:  30.2%
+    CHECKED_OUT  : Win  30.9%  | Reached Final 2:  38.4%
+
+  5p (BITTER Jury) | Tie: 19.9% | 1-Vote: 45.2% | Blowout: 34.9% | Bookkeeping Overturn: 10.1%
+    DIPLOMAT     : Win  15.1%  | Reached Final 2:  31.4%
+    BACKSTABBER  : Win   9.6%  | Reached Final 2:  25.5%
+    PASSIVE_GOAT : Win  48.5%  | Reached Final 2:  74.0%
+    CHAOS        : Win  13.9%  | Reached Final 2:  30.0%
+    CHECKED_OUT  : Win  12.9%  | Reached Final 2:  39.0%
+
+  5p (MIXED Jury) | Tie: 4.2% | 1-Vote: 26.8% | Blowout: 69.0% | Bookkeeping Overturn: 1.4%
+    DIPLOMAT     : Win  25.4%  | Reached Final 2:  33.3%
+    BACKSTABBER  : Win  16.6%  | Reached Final 2:  24.9%
+    PASSIVE_GOAT : Win   5.0%  | Reached Final 2:  72.7%
+    CHAOS        : Win  22.2%  | Reached Final 2:  31.1%
+    CHECKED_OUT  : Win  30.7%  | Reached Final 2:  37.9%
+
+[3] VOTING BLOC ('THE COUPLE') EXPLOIT — 2 Allied Players vs Rest (3,000 games each)
+   5p: 2-Person Bloc wins  64.7% (fair share = 40.0%, advantage = 1.62x)
+   6p: 2-Person Bloc wins  55.3% (fair share = 33.3%, advantage = 1.66x)
+   7p: 2-Person Bloc wins  46.7% (fair share = 28.6%, advantage = 1.63x)
+  10p: 2-Person Bloc wins  31.7% (fair share = 20.0%, advantage = 1.59x)
+
+[4] PARAMETER SENSITIVITY SWEEP (5p MIXED JURY, 3,000 games each)
+  EmptySuit=-0 | Receipts=-0 cap   => Goat Win:  2.8% | Backstabber Win: 19.7% | Jury Overturned:  0.0%
+  EmptySuit=-0 | Receipts=-1 cap   => Goat Win:  2.8% | Backstabber Win: 20.2% | Jury Overturned:  0.4%
+  EmptySuit=-0 | Receipts=UNCAPPED => Goat Win:  3.3% | Backstabber Win: 19.2% | Jury Overturned:  0.8%
+  EmptySuit=-1 | Receipts=-0 cap   => Goat Win:  3.7% | Backstabber Win: 19.9% | Jury Overturned:  0.7%
+  EmptySuit=-1 | Receipts=-1 cap   => Goat Win:  3.2% | Backstabber Win: 18.5% | Jury Overturned:  0.5%
+  EmptySuit=-1 | Receipts=UNCAPPED => Goat Win:  2.8% | Backstabber Win: 19.0% | Jury Overturned:  0.7%
+  EmptySuit=-2 | Receipts=-0 cap   => Goat Win:  3.3% | Backstabber Win: 20.3% | Jury Overturned:  1.4%
+  EmptySuit=-2 | Receipts=-1 cap   => Goat Win:  4.4% | Backstabber Win: 18.9% | Jury Overturned:  2.0%
+  EmptySuit=-2 | Receipts=UNCAPPED => Goat Win:  4.8% | Backstabber Win: 18.5% | Jury Overturned:  1.7%
+
+[5] BLACK FILE EXPOSURE RATE (10p & 6p, 2,000 games each)
+   6p with 0 peeking Minister(s):  12.2% of Black File burns exposed before Flip
+   6p with 1 peeking Minister(s):  64.2% of Black File burns exposed before Flip
+   6p with 3 peeking Minister(s): 101.6% of Black File burns exposed before Flip
+  10p with 0 peeking Minister(s):  10.3% of Black File burns exposed before Flip
+  10p with 1 peeking Minister(s):  56.1% of Black File burns exposed before Flip
+  10p with 3 peeking Minister(s):  91.3% of Black File burns exposed before Flip
+
+[6] 2-PLAYER SHADOW DUEL (10,000 games per matchup)
+  P0(SMART ) vs P1(SMART ) => P0 Win:  66.8% | 2-0/1-0 Coups:  8.1% | Tiebreaks: 40.3% | 1-Vote: 51.6% | Margin>=2:  0.0% | Both-Vault:  0.7%
+  P0(SMART ) vs P1(RANDOM) => P0 Win:  98.3% | 2-0/1-0 Coups: 74.0% | Tiebreaks:  3.3% | 1-Vote:  6.8% | Margin>=2: 15.8% | Both-Vault:  0.2%
+  P0(RANDOM) vs P1(SMART ) => P0 Win:   2.2% | 2-0/1-0 Coups: 64.6% | Tiebreaks:  4.3% | 1-Vote: 10.3% | Margin>=2: 20.8% | Both-Vault:  0.1%
+
+[7] 3-PLAYER & 4-PLAYER DOUBLE LIFE (10,000 games each)
+  3p Double Life => 2-0 Coup: 31.2% | Tiebreak: 31.2% | Early Double-Elim: 36.4% | All-Public-Dead Pre-Flip:  0.0% | 1st-Victim Owner Wins: 17.5%
+  4p Double Life => 2-0 Coup: 28.4% | Tiebreak: 25.0% | Early Double-Elim: 54.3% | All-Public-Dead Pre-Flip:  0.0% | 1st-Victim Owner Wins: 13.8%
+
+[8] REAL-PLAY EVENT RATES (3,000 games per count, MIXED Jury)
+   5p => Avg Rounds: 3.00 | Perjury/Game: 0.51 | Midgame Receipt Burns: 0.00 | Ghost Ballots Used: 0.22 (42.9% swung outcome)
+   7p => Avg Rounds: 5.00 | Perjury/Game: 0.82 | Midgame Receipt Burns: 0.00 | Ghost Ballots Used: 1.17 (37.7% swung outcome)
+  10p => Avg Rounds: 7.55 | Perjury/Game: 1.17 | Midgame Receipt Burns: 0.00 | Ghost Ballots Used: 1.97 (37.0% swung outcome)

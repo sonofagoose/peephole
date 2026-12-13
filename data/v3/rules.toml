@@ -1,0 +1,59 @@
+# QUORUM v3.0 — Tunable Rule Parameters (SOURCE OF TRUTH for numbers)
+#
+# Every constant the rulebook, the engine, and the sims depend on lives here.
+# Changing a value here is a RULES CHANGE: follow design/workflows/rules-change.md.
+
+version = "3.0"
+
+[seals]
+starting_clean_seals = 3
+# v3: an Investigator may accept at most this many Pact Seals per Court (anti-hoarding).
+max_seals_accepted_by_investigator_per_court = 1
+
+[slate]
+cap = 3                       # max candidates per Slate
+run_cap = 0                   # 0 = no limit (v3 removed the 3-run cap: caused 18 soft-locks in 7p)
+phase1_knife_limit = 1        # a Chair may hold the Knife at most once in Phase 1
+first_call_token = true       # v3: rotating clockwise declare order, no shouting races
+
+[ballot]
+phase1_self_vote_allowed = false   # v3: universal no self-voting (incl. Shadow Chairs you nominated)
+round1_runoff_seconds = 30
+# Tie for #1 resolution order (Phase 1):
+phase1_tiebreak_order = ["parliament_tiebreak_cup", "first_victim_starred_slip"]
+round1_tiebreak_order = ["runoff", "first_declarer"]
+shield_requires_untied_second = true
+shield_requires_nonzero_votes = true
+ghost_ballots_per_dead_player = 1  # Phase 1 only; retired at The Flip
+
+[court]
+court_seconds = 180
+short_court_seconds = 90           # Phase 2
+timer_pauses = false               # v2: The Court timer NEVER stops
+precedent_rail_cap = 3             # 4th Decree replaces one of the Investigator's choice
+dispatch_draw = 2                  # draw 2, play 1, burn 1
+
+[cut]
+# "The Knife Always Cuts": if no legal target exists, protections yield in this order.
+knife_always_cuts_yield_order = ["immunity_pardon", "iron_shield_extra_shield"]
+gavel_call_seconds = 15            # perjury happens AFTER the Cut, never during Court
+
+[flip]
+dead_ge_living = true
+living_at_or_below = 3
+
+[phase2]
+audience_seconds = 60
+shields = false
+back_to_back_knife = false
+# v3: in a Red Parliament with exactly 2 Dead, a 1-1 split is broken by the excluded previous Investigator.
+two_dead_split_tiebreaker = "previous_investigator"
+tiebreak_order = ["runoff", "first_victim"]
+
+[finale]
+speech_seconds = 60
+qa_seconds = 180
+empty_suit_penalty = 1             # never held Knife OR Shield
+broken_receipt_penalty = 1         # flat -1 if ANY unburned Broken Receipt is pinned to you
+broken_receipt_penalty_stacks = false
+tiebreaker = "first_victim"

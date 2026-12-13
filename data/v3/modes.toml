@@ -1,0 +1,71 @@
+# QUORUM v3.0 — Modes by Player Count (The Identity Gradient)
+#
+# status: "flagship"     = intended flagship; prioritize human playtests
+#         "retest"       = patched in v3, needs human re-test before going on the box
+#         "experimental" = bonus/spinoff; sim evidence currently AGAINST the v3 fix
+#         "concept"      = format sketch only; no full ruleset yet
+
+version = "3.0"
+
+[[mode]]
+id = "shadow_duel"
+name = "Shadow Duel"
+min_players = 2
+max_players = 2
+status = "experimental"
+runtime_minutes = [20, 25]
+chairs = 8
+backing_per_player = 3
+vault_chairs = 2
+minister_chairs = [1, 2, 3, 4, 5, 6, 7, 8]
+notes = "v3 fix claimed 55.0% first-player win rate; the archived verifier actually outputs 70.1% (v2 was 66.8%). See research/audits."
+
+[[mode]]
+id = "double_life"
+name = "Double Life"
+min_players = 3
+max_players = 4
+status = "retest"
+runtime_minutes = [30, 45]
+chairs_per_player = 2         # 1 Public Chair + 1 Secret Protege
+phase1_succession = true
+ghost_ballot_only_when_public_seat_dies = true
+finale_tiebreak_order_3p = ["most_clean_seals", "first_victim"]
+finale_tiebreak_order_4p = ["first_victim"]
+notes = "3p uses Chairs 1-6, 4p uses Chairs 1-8 (includes provisional #8 Treasurer)."
+
+[[mode]]
+id = "council"
+name = "The Council"
+min_players = 5
+max_players = 7
+status = "flagship"
+runtime_minutes = [35, 60]
+chairs = "one_per_player"     # Chairs 1..N
+snap_purge = false
+notes = "Intended flagship. 5/5 blind agents said 'run it back', but agent evidence does not establish human fun. Zero human playtests so far."
+
+[[mode]]
+id = "full_council"
+name = "Full Council"
+min_players = 8
+max_players = 10
+status = "retest"
+runtime_minutes = [75, 120]
+chairs = "one_per_player"     # needs provisional Chairs 8-10
+snap_purge = true             # add Dispatches 17-18
+slow_burn_available = true    # 1 round = 1 real day (10am Cut / 5pm Ballot / Overnight Court)
+notes = ""
+
+[[mode]]
+id = "republic"
+name = "Big Brother Republic (Week-Long)"
+min_players = 11
+max_players = 20
+status = "concept"
+runtime_days = 12
+houses = 2
+house_size = 10
+merge_at_survivors = 8
+shared_parliament_from_day = 1
+notes = "Two 10-seat Houses, 1 round = 1 day, merge into one 8-seat House around Day 6. 11-player handling undefined (OQ-016)."

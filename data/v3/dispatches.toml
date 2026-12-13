@@ -1,0 +1,184 @@
+# QUORUM v3.0 — Classified Dispatch Deck (SOURCE OF TRUTH for Dispatch data)
+#
+# Every card is DUAL-MODE: a GOLD side (Phase 1) and a RED side (Phase 2 / Finale).
+# The Investigator draws 2, plays 1 (the side matching the current board), burns 1
+# face-down into The Black File.
+#
+# selfish = true  -> one of the 6 "Selfish Temptation" cards that reward greedy play
+#                    and give the Investigator a reason to LIE about what they burned.
+# kind    = "decree" (stays on the Precedent Rail until repealed) | "shock" (resolve, discard)
+# min_players: card only enters the deck at this headcount or higher.
+# status: "canonical" | "provisional" (see ministers.toml)
+
+version = "3.0"
+
+[[dispatch]]
+id = 1
+slug = "executive_privilege"
+name = "Executive Privilege"
+selfish = true
+status = "canonical"
+gold = { kind = "shock", text = "Immediately reclaim 1 of your own Clean Seals held by anyone, cancelling that promise with NO Perjury." }
+red = { kind = "shock", text = "Erase 1 Broken Receipt pinned to you right now." }
+
+[[dispatch]]
+id = 2
+slug = "immunity_pardon"
+name = "Immunity Pardon"
+selfish = true
+status = "canonical"
+gold = { kind = "decree", text = "You (the Investigator who played this) cannot be Cut on the very next round." }
+red = { kind = "shock", text = "Immediately force Parliament to cast open, face-up Finale votes." }
+notes = "Replaces v2 DIPLOMATIC IMMUNITY in practice. The 'Knife Always Cuts' rule yields this first (OQ-002)."
+
+[[dispatch]]
+id = 3
+slug = "blackmail_dossier"
+name = "Blackmail Dossier"
+selfish = true
+status = "canonical"
+gold = { kind = "shock", text = "Force any 1 Living player to immediately hand you 1 Clean Seal (or be banned from the next Slate)." }
+red = { kind = "shock", text = "Peek secretly at 1 Parliament member's Finale lean (they must whisper it truthfully), OR strip 1 player's Broken Receipt against you." }
+
+[[dispatch]]
+id = 4
+slug = "coronation"
+name = "Coronation"
+selfish = true
+status = "canonical"
+gold = { kind = "decree", text = "Waive your Phase-1 Knife cap: you may run for the Knife a second time." }
+red = { kind = "shock", text = "Even if you cut an ally's enemy, you may swap who breaks a 1-1 Phase-2 tie next round." }
+notes = "RED text is unclear as written (OQ-008)."
+
+[[dispatch]]
+id = 5
+slug = "shadow_broker"
+name = "Shadow Broker"
+selfish = true
+status = "canonical"
+gold = { kind = "shock", text = "Steal and immediately use 1 Living Chair's unused Trade-Only Power (even on yourself!)." }
+red = { kind = "shock", text = "Cancel 1 Parliament member's non-Finale Red Parliament vote next round." }
+notes = "Deliberate exception to the Trade-Only pillar (OQ-018)."
+
+[[dispatch]]
+id = 6
+slug = "clemency"
+name = "Clemency"
+selfish = true
+status = "canonical"
+gold = { kind = "decree", text = "No Perjury Trials may be called at Gavel Call while active." }
+red = { kind = "shock", text = "Waive Empty Suit (-1) for BOTH Finalists in the Finale." }
+
+[[dispatch]]
+id = 7
+slug = "iron_shield"
+name = "Iron Shield"
+selfish = false
+status = "canonical"
+gold = { kind = "decree", text = "Tied 2nd-place candidates BOTH earn a Shield." }
+red = { kind = "shock", text = "Investigator may secretly grant +1 Finale tiebreak priority to one Finalist (if not tied, void)." }
+
+[[dispatch]]
+id = 8
+slug = "open_gallery"
+name = "Open Gallery"
+selfish = false
+status = "canonical"
+gold = { kind = "shock", text = "Parliament immediately flips 1 Black File card face-up publicly (if Round 1, reveals the card you JUST burned!)." }
+red = { kind = "shock", text = "Flip the ENTIRE Black File face-up before the Finale." }
+
+[[dispatch]]
+id = 9
+slug = "sunshine_act"
+name = "Sunshine Act"
+selfish = false
+status = "canonical"
+gold = { kind = "decree", text = "Open Ballots: all Living votes cast face-up." }
+red = { kind = "decree", text = "Open Jury: all Parliament Phase-2 and Finale votes cast face-up." }
+
+[[dispatch]]
+id = 10
+slug = "gag_order"
+name = "Gag Order"
+selfish = false
+status = "canonical"
+gold = { kind = "decree", text = "No Whispers: all Court talk aloud at the table." }
+red = { kind = "decree", text = "Public Audiences: no private corner Audiences; all Phase-2 pleas happen in front of everyone." }
+
+[[dispatch]]
+id = 11
+slug = "austerity"
+name = "Austerity"
+selfish = false
+status = "canonical"
+gold = { kind = "decree", text = "Shields Suspended: 2nd place wins no Shield." }
+red = { kind = "shock", text = "Every Living player discards 1 Clean Seal into the box." }
+
+[[dispatch]]
+id = 12
+slug = "crown_of_thorns"
+name = "Crown of Thorns"
+selfish = false
+status = "canonical"
+gold = { kind = "decree", text = "Investigator cannot accept any Pact Seals during Court." }
+red = { kind = "shock", text = "Void all unfulfilled Clean Pact Seals still on the table (returned cleanly, no Perjury)." }
+
+[[dispatch]]
+id = 13
+slug = "silent_knife"
+name = "Silent Knife"
+selfish = false
+status = "canonical"
+gold = { kind = "shock", text = "Timer slams flat immediately; the Cut is named in silence within 30s." }
+red = { kind = "shock", text = "Silent Final Cut: zero Court lobbying; Investigator cuts in total silence within 20s." }
+
+[[dispatch]]
+id = 14
+slug = "whistleblower"
+name = "Whistleblower"
+selfish = false
+status = "canonical"
+gold = { kind = "shock", text = "Everyone holding another player's Clean Seal raises it overhead." }
+red = { kind = "shock", text = "Everyone holding ANY Seal (Clean or Broken) raises it overhead and states who gave it to them." }
+
+[[dispatch]]
+id = 15
+slug = "audit_the_vault"
+name = "Audit the Vault"
+selfish = false
+status = "canonical"
+gold = { kind = "shock", text = "Speaker pulls 1 random Black File card and reads it aloud face-up." }
+red = { kind = "shock", text = "Speaker reads ALL burned Black File cards aloud before the Finale vote." }
+
+[[dispatch]]
+id = 16
+slug = "no_confidence"
+name = "No Confidence"
+selfish = false
+status = "canonical"
+gold = { kind = "shock", text = "Repeal ALL active Decrees on the Rail." }
+red = { kind = "shock", text = "Forced Redo: Parliament immediately takes a new 60s collective floor Q&A before the Final Cut." }
+
+# ---------------------------------------------------------------------------
+# 8-10 player additions. GOLD side carried from v1/v2; RED side never designed (OQ-006).
+# ---------------------------------------------------------------------------
+
+[[dispatch]]
+id = 17
+slug = "snap_purge_1"
+name = "Snap Purge I"
+selfish = false
+status = "provisional"
+min_players = 8
+gold = { kind = "shock", text = "Emergency Double Cut! Immediately after this round's Cut, run a 90-second Compulsory Election (all Knife-eligible Living are candidates; #1 Knife, #2 Shield). The new Investigator cuts within 2 minutes." }
+red = { kind = "shock", text = "TBD (OQ-006)." }
+
+[[dispatch]]
+id = 18
+slug = "snap_purge_2"
+name = "Snap Purge II"
+selfish = false
+status = "provisional"
+min_players = 8
+gold = { kind = "shock", text = "Emergency Double Cut! Same as Snap Purge I." }
+red = { kind = "shock", text = "TBD (OQ-006)." }

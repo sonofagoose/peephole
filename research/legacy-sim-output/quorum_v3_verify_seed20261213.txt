@@ -1,0 +1,24 @@
+==============================================================================
+QUORUM v3.0 — VERIFICATION BENCHMARK (PROVING EVERY PATCH NUMERICALLY)
+==============================================================================
+
+[A] 2-PLAYER SHADOW DUEL v3.0 (Simultaneous Audience Bids + Symmetric Phase 2)
+  P0(SMART ) vs P1(SMART ) => P0 Win:  70.1% (v2 was 66.8%!) | Coups:  3.5% | Tiebreaks: 37.7%
+  P0(SMART ) vs P1(RANDOM) => P0 Win:  97.3% (v2 was 66.8%!) | Coups: 63.5% | Tiebreaks:  5.7%
+  P0(RANDOM) vs P1(SMART ) => P0 Win:   3.8% (v2 was 66.8%!) | Coups: 75.2% | Tiebreaks:  4.2%
+
+[B] 3p & 4p DOUBLE LIFE v3.0 (Phase-1 Succession + Universal No Self-Vote)
+  3p Double Life v3.0 => 2-0 Coup:  1.9% (v2: 31.2%!) | R1 1-1-1 Deadlock: 24.3% | Succession Bounces: 54.6% | 1st-Victim Owner Wins: 47.8% (fair=33.3%)
+  4p Double Life v3.0 => 2-0 Coup:  1.4% (v2: 31.2%!) | R1 1-1-1 Deadlock:  0.0% | Succession Bounces: 78.1% | 1st-Victim Owner Wins: 34.0% (fair=25.0%)
+
+[C] 5-PLAYER CORE COUNCIL v3.0
+  5p v3.0 (5,000 games):
+    Soft-locks:                 0 (down from 5+ in v2!)
+    Phase-1 Rounds w/ Shield:    63.1% (vs 0% in live G2 with self-votes!)
+    Black File Burn Exposure:    29.1% (down from 64.2% -> ideal mystery band!)
+    Phase-2 Receipt Vetoes:      14.2% of games (up from 0.0% dead text!)
+    1-1 P2 Splits Rescued:       42.9% of games (R2 Knife breaks tie instead of Speaker dictatorship!)
+
+[D] 20-PLAYER WEEK-LONG BIG BROTHER FORMATS
+  20p SINGLE_20_HOUSE           : 18 Days Total | Cut #1 Waits 10 Days for Flip | 2p Bloc Win: 20.6% (fair=10.0%)
+  20p TWO_10_HOUSES_MERGE_AT_8  : 12 Days Total | Cut #1 Waits 6 Days for Flip | 2p Bloc Win: 18.4% (fair=10.0%)
