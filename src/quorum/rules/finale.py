@@ -33,6 +33,15 @@ def score_finale(
     a, b = finalists
     broken_receipts = broken_receipts or {}
     empty = set(empty_suit)
+    finalist_set = {a, b}
+    if not empty <= finalist_set:
+        raise ValueError("Empty Suit flags may only name a Finalist")
+    if not set(broken_receipts) <= finalist_set:
+        raise ValueError("Broken Receipt counts may only name a Finalist")
+    if any(not isinstance(n, int) or n < 0 for n in broken_receipts.values()):
+        raise ValueError("Broken Receipt counts must be non-negative integers")
+    if empty_suit_penalty < 0 or broken_receipt_penalty < 0:
+        raise ValueError("Finale penalties cannot be negative")
     raw = Counter({a: 0, b: 0})
     for v in votes:
         if v not in raw:

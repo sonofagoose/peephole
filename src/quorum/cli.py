@@ -17,6 +17,9 @@ from quorum.render import (
     render_deal_text,
     render_player_handout,
 )
+from quorum.gameplay import simulate_council_game
+from quorum.simulation import simulate_council
+from quorum.verification import verify_core_rules
 
 
 def _common_data_args(parser: argparse.ArgumentParser) -> None:
@@ -109,6 +112,32 @@ def _legacy(_: argparse.Namespace) -> int:
     return 0
 
 
+def _verify(_: argparse.Namespace) -> int:
+    counts = verify_core_rules()
+    print("Core Council invariant check passed.")
+    print(f"  Phase-1 slates checked: {counts['phase1_slates']:,}")
+    print(f"  Phase-1 vote profiles checked: {counts['phase1_vote_profiles']:,}")
+    print(f"  Cut protection profiles checked: {counts['cut_protection_profiles']:,}")
+    print("  Scope: ballot/cut structure only; no card effects, strategy, balance, or human evidence.")
+    return 0
+
+
+def _simulate(args: argparse.Namespace) -> int:
+    if args.trace:
+        if args.games != 1:
+            raise ValueError("--trace requires --games 1")
+        result = simulate_council_game(
+            args.players, seed=args.seed, policy=args.policy, ruleset=_load(args)
+        )
+    else:
+        result = simulate_council(
+            args.players, games=args.games, seed=args.seed, policy=args.policy,
+            ruleset=_load(args),
+        )
+    print(json.dumps(result, indent=2))
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="quorum",
@@ -136,6 +165,20 @@ def build_parser() -> argparse.ArgumentParser:
 
     legacy = subparsers.add_parser("legacy", help="run the archived v2 and v3 simulators unchanged")
     legacy.set_defaults(handler=_legacy)
+
+    verify = subparsers.add_parser("verify", help="exhaustively check core Council rule invariants")
+    verify.set_defaults(handler=_verify)
+
+    simulate = subparsers.add_parser(
+        "simulate", help="simulate v3 Council games with random or archetype policies"
+    )
+    simulate.add_argument("--players", type=int, choices=tuple(range(5, 11)), default=5)
+    simulate.add_argument("--games", type=int, default=1_000)
+    simulate.add_argument("--seed", type=int, help="integer seed for a reproducible run")
+    simulate.add_argument("--policy", choices=("random", "archetype_mix"), default="random")
+    simulate.add_argument("--trace", action="store_true", help="include one game's event trace; requires --games 1")
+    _common_data_args(simulate)
+    simulate.set_defaults(handler=_simulate)
     return parser
 
 
@@ -144,7 +187,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     args = parser.parse_args(argv)
     try:
         return args.handler(args)
-    except (DataError, KeyError, ValueError) as exc:
+    except (DataError, KeyError, RuntimeError, ValueError) as exc:
         print(f"quorum: error: {exc}", file=sys.stderr)
         return 2
 

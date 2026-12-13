@@ -1,11 +1,11 @@
-# QUORUM v3.0 — Modes by Player Count (The Identity Gradient)
+# QUORUM v3.1 — Modes by Player Count (The Identity Gradient)
 #
 # status: "flagship"     = intended flagship; prioritize human playtests
 #         "retest"       = patched in v3, needs human re-test before going on the box
 #         "experimental" = bonus/spinoff; sim evidence currently AGAINST the v3 fix
 #         "concept"      = format sketch only; no full ruleset yet
 
-version = "3.0"
+version = "3.1"
 
 [[mode]]
 id = "shadow_duel"

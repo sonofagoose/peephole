@@ -1,7 +1,7 @@
-# QUORUM — Working Rules v3.0
+# QUORUM — Working Rules v3.1
 
 > **Status:** WORKING BASELINE; not yet validated in a human playtest. Open questions below identify unresolved rules and temporary rulings.
-> **Built from:** v2.0 Playtest Kit (base) + v3.0 Surgical Patch (overrides). v1 Master Doc is history.
+> **Built from:** v2.0 Playtest Kit (base) + v3.0 Surgical Patch (overrides), with v3.1 softlock clarifications. v1 Master Doc is history.
 > **Numbers** (timers, caps, penalties) are mirrored from [`data/v3/rules.toml`](../../data/v3/rules.toml).
 > **Card text** lives only in [`data/v3/ministers.toml`](../../data/v3/ministers.toml) and
 > [`data/v3/dispatches.toml`](../../data/v3/dispatches.toml). The print sheet
@@ -150,6 +150,11 @@ The Investigator can never Cut themselves.
 - Parliament may rule on spirit versus letter in a Perjury trial however it likes. That argument is a feature.
 - The Dead may describe, exaggerate or lie about The Black File, but may never show it.
 - Empty Suit is checked **per Chair** (matters in Double Life and Shadow Duel).
+- A Blackmail Slate ban expires if it would leave no Phase-1 Knife-eligible
+  candidate. A Phase-2 Broken Receipt veto cannot remove the last eligible
+  candidate. If Snap Purge has no Knife-eligible Living Chair after the regular
+  Cut, skip its forced ballot and keep the once-per-Chair limit. These safety
+  rulings prevent election lockouts (`DL-0007`).
 
 ---
 

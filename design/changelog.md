@@ -14,8 +14,31 @@ Bump the minor version (3.1, 3.2…) for any rules change that affects play; bum
   deals, card-sheet generation, and running legacy simulations.
 - Added project instructions, repeatable rules-change and playtest-debrief
   workflows, and human session templates.
-- No new v3 game loop or simulator is implemented. The first evidence priority
-  remains a human 5-player Council session.
+
+## Engineering and scale update (2026-12-13, DL-0006)
+
+- Added pure ballot, Cut, Flip, and Finale helpers; standard-library unit tests;
+  an exhaustive Council invariant checker; and a stateful 5–10 player one-Chair
+  Council loop from setup through Finale. The loop handles Dispatches, Ministers,
+  Ghost Ballots, Seals, Perjury, receipts, and Snap Purge. `random` and
+  `archetype_mix` policies expose reproducible scenarios and per-archetype outcomes.
+- Reframed the vision and added a scale roadmap: the 5–7 Council is the first
+  build slice of the original 3–20+ target. Double Life and the multi-House
+  Republic remain implementation gaps; human playtests remain necessary for
+  experience claims.
+- The simulator models discrete game state and hand-coded choices, not open-ended
+  table talk, human strategy, balance, or experience. Double Life, Shadow Duel,
+  and Republic still need their own mode adapters; unresolved Snap Purge RED text
+  is logged as an explicit no-op.
+
+## v3.1: Election lockout clarification (2026-12-13, DL-0007)
+- Expire a Blackmail Slate ban when it would remove the only Phase-1 Knife
+  candidate; prevent a Phase-2 Receipt from vetoing the final eligible chair;
+  skip a Snap Purge forced ballot when no Knife-eligible chair remains.
+- Shuffle the Dispatch deck from the supplied game seed. The earlier Council
+  simulation used ID order, which made Snap Purge appear in every 8–10 player
+  game's opening draw; those earlier Full Council rates are invalid.
+- Add tests for deck shuffling, election safety rules, and the Snap Purge edge.
 
 ## v3.0: Consolidated working baseline (2026-12-13, DL-0001)
 The v2 kit with the v3 Surgical Patch applied, merged into one document ([rules/quorum-v3.md](rules/quorum-v3.md)).

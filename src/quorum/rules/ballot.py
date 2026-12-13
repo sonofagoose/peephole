@@ -7,6 +7,7 @@ from dataclasses import dataclass, field
 from typing import Iterable, Literal, Mapping, Sequence
 
 VoteSource = Literal["living", "whip", "ghost"]
+VALID_VOTE_SOURCES = frozenset({"living", "whip", "ghost"})
 
 
 class IllegalVote(ValueError):
@@ -63,7 +64,13 @@ def resolve_phase1_ballot(
     if len(set(cands)) != len(cands):
         raise ValueError(f"Duplicate candidates: {cands}")
 
+    unknown_voters = [v for v in votes if v.source not in VALID_VOTE_SOURCES]
+    if unknown_voters:
+        raise IllegalVote(f"Unknown vote source: {unknown_voters[0].source!r}")
+
     if len(cands) == 1:
+        if votes:
+            raise IllegalVote("An unopposed candidate wins without a ballot")
         trace.append(f"Single candidate {cands[0]} wins the Knife unopposed; no Shield.")
         return BallotResult(cands[0], frozenset(), {cands[0]: 0}, "unopposed", tuple(trace))
 
@@ -71,12 +78,11 @@ def resolve_phase1_ballot(
     for v in votes:
         if v.choice not in cands:
             raise IllegalVote(f"Vote for non-candidate {v.choice}")
-        if v.source in ("living", "whip"):
-            banned = set(forbidden.get(v.voter, ()))
-            if not self_vote_allowed:
-                banned.add(v.voter)
-            if v.choice in banned:
-                raise IllegalVote(f"Voter {v.voter} may not vote for {v.choice} (no self-voting)")
+        banned = set(forbidden.get(v.voter, ()))
+        if not self_vote_allowed:
+            banned.add(v.voter)
+        if v.choice in banned:
+            raise IllegalVote(f"Voter {v.voter} may not vote for {v.choice} (no self-voting)")
 
     tally = _tally(cands, (v.choice for v in votes))
     trace.append("Tally: " + ", ".join(f"{c}={tally[c]}" for c in cands))
@@ -155,6 +161,7 @@ def resolve_phase2_ballot(
     votes: Sequence[int],
     *,
     dead_count: int,
+    cancelled_votes: int = 0,
     previous_investigator_pick: int | None = None,
     runoff_winner: int | None = None,
     first_victim_pick: int | None = None,
@@ -164,6 +171,17 @@ def resolve_phase2_ballot(
     cands = list(candidates)
     if not cands:
         raise ValueError("No eligible Phase-2 candidates")
+    if dead_count < 1:
+        raise ValueError("Phase 2 needs at least one Dead Chair to vote")
+    if len(set(cands)) != len(cands):
+        raise ValueError(f"Duplicate candidates: {cands}")
+    if cancelled_votes < 0 or cancelled_votes > dead_count:
+        raise ValueError("cancelled_votes must be between 0 and dead_count")
+    if len(votes) + cancelled_votes != dead_count:
+        raise ValueError(
+            "Expected one Parliament vote per Dead Chair, counting cancelled ballots "
+            f"({dead_count}); got {len(votes)} votes and {cancelled_votes} cancelled"
+        )
     for v in votes:
         if v not in cands:
             raise IllegalVote(f"Parliament vote for ineligible chair {v}")

@@ -1,4 +1,4 @@
-# QUORUM v3.0 — Classified Dispatch Deck (SOURCE OF TRUTH for Dispatch data)
+# QUORUM v3.1 — Classified Dispatch Deck (SOURCE OF TRUTH for Dispatch data)
 #
 # Every card is DUAL-MODE: a GOLD side (Phase 1) and a RED side (Phase 2 / Finale).
 # The Investigator draws 2, plays 1 (the side matching the current board), burns 1
@@ -10,7 +10,7 @@
 # min_players: card only enters the deck at this headcount or higher.
 # status: "canonical" | "provisional" (see ministers.toml)
 
-version = "3.0"
+version = "3.1"
 
 [[dispatch]]
 id = 1

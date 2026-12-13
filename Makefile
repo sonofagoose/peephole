@@ -4,14 +4,17 @@ ARGS ?=
 
 export PYTHONPATH := src
 
-.PHONY: help validate cards deal legacy
+.PHONY: help validate cards deal legacy test verify simulate
 
 help:
 	@printf '%s\n' \
 	  'make validate                         Load and structurally validate data/v3' \
 	  'make cards [PLAYERS=5]                Generate a player-count card sheet' \
 	  'make deal ARGS="--players 5 --seed 42 [--player 2]" Create a reproducible deal or handout' \
-	  'make legacy                           Run the archived v2 and v3 scripts'
+	  'make legacy                           Run the archived v2 and v3 scripts' \
+	  'make test                             Run the standard-library unit tests' \
+	  'make verify                           Exhaustively check core Council rule invariants' \
+	  'make simulate [PLAYERS=5 ARGS="--games 1000 --seed 42 --policy archetype_mix"] Simulate v3 Council'
 
 validate:
 	$(PYTHON) -m quorum validate
@@ -25,3 +28,12 @@ deal:
 legacy:
 	$(PYTHON) archive/source/quorum_sim.py
 	$(PYTHON) archive/source/quorum_v3_verify.py
+
+test:
+	$(PYTHON) -m unittest discover -s tests -v
+
+verify:
+	$(PYTHON) -m quorum verify
+
+simulate:
+	$(PYTHON) -m quorum simulate --players $(PLAYERS) $(ARGS)

@@ -35,3 +35,31 @@ Rules changes must cite a DL entry in [`changelog.md`](changelog.md).
   validation, facilitator deals, and generated card sheets.
 - **Consequences:** The CLI targets a source checkout or editable install; the
   project does not yet package a standalone wheel with its external TOML data.
+
+### DL-0006 · 2026-12-13 · Keep the 3–20+ fractal target as the product north star
+- **Context:** The original master design is a self-similar political game for
+  3–20+ players. The v2/v3 consolidation names 5–7 player Council as the
+  flagship, while the current 11–20 player Republic remains a concept.
+- **Decision:** Treat the Council as the first implementation and validation
+  slice, not as a narrowing of the product to 5–7 players. The 3–20+ Identity
+  Gradient and the shared Parliament remain the architecture target. Shadow
+  Duel stays an experimental side mode outside that target.
+- **Consequences:** Track shared state and the multi-House federation explicitly
+  in the [fractal scale roadmap](fractal-roadmap.md). Automated checks can
+  establish structural correctness; human sessions still determine whether
+  the experience works.
+- **Links:** [Vision](vision.md), [OQ-016 and OQ-022](open-questions.md).
+
+### DL-0007 · 2026-12-13 · Prevent election effects from locking the game
+- **Context:** Seeded 7-player runs found a state where Blackmail banned the
+  only remaining Knife-eligible chair. Stacked Phase-2 Receipt vetoes could
+  also remove every candidate after the no-back-to-back exclusion. Full
+  Council traces found Snap Purge can trigger after all remaining Chairs have
+  already held the Phase-1 Knife.
+- **Decision:** A Blackmail Slate ban expires if it would leave no legal
+  Phase-1 candidate. A Phase-2 Receipt veto cannot remove the last eligible
+  candidate. Snap Purge skips its forced ballot when no Knife-eligible chair
+  remains; the once-per-Chair limit stays in force.
+- **Consequences:** The election loop remains live, and each skipped or blocked
+  effect is recorded in the trace. This is a narrow v3.1 rules clarification.
+- **Links:** [Working Rules §7.2](rules/quorum-v3.md), [Changelog](changelog.md).

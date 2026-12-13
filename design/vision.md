@@ -3,7 +3,9 @@
 > *One Council. One File. Every Seat Burns.*
 > Ten council members. No mole. The dead read your lies, flip the board, and crown the winner.
 
-**What it is:** a social-political game-theory game (no hidden traitor team, no deduction puzzle). The paranoia comes entirely from human choices, deniability and real betrayal. Flagship: **5–7 players, 35–60 minutes**, built so Game 2 starts while everyone is still in their seats ("run it back").
+**North star:** QUORUM is the fractal political game-theory system described in the original master design: a shared game that scales across **3–20+ players** and from a short table session to a slow-burn season. The same Parliament, compounding political history, and core election/court/cut cycle should survive each scale. The **5–7 player Council is the first implementation and validation slice**, not the product's scope ceiling.
+
+**What it is:** a social-political game (no hidden traitor team, no deduction puzzle). Paranoia comes from human choices, deniability, and real betrayal. The **Identity Gradient** changes how visible each player's allegiance is as the group grows: public seats, public seats plus secret Proteges, then parallel Houses with a shared Parliament. Shadow Duel is a documented 2-player side mode, but it is outside the 3–20+ scale target and remains experimental.
 
 **Lineage:** evolved from Morgan Espitia's original *The Mole* (six-day Big Brother-style format).
 
@@ -33,16 +35,18 @@
 
 ## The Fractal Laws (aspirational structure)
 
-1. **Self-similar:** the same 4-beat heartbeat (Slate → Ballot → Court → Cut) at every headcount and time scale. One dial turns: the **Identity Gradient** (how visible your allegiance is). 2p fully hidden → 3–4p public plus secret → 5–10p fully public → 11–20+ Houses.
-2. **Compounding:** Decrees stack on the Precedent Rail, Seals harden into Broken Receipts, burns pile up in The Black File.
-3. **Self-containing:** the box contains its own host (the Speaker), its own rule mutation (the Rail) and its own scaling.
+1. **Self-similar:** preserve the 4-beat atomic loop (Slate → Ballot → Court → Cut) across headcounts and time scales. Larger formats may coordinate multiple copies of that loop, but must document each exception. The **Identity Gradient** shifts from public-plus-secret seats (3–4p), to public seats (5–10p), to parallel Houses joined by a shared Parliament (11–20+).
+2. **Compounding:** Decrees stack on the Precedent Rail, Seals harden into Broken Receipts, and burns accumulate in the Black File. Persistent state must survive round, chamber, and session transitions.
+3. **Self-containing:** the Speaker runs the table without a non-playing referee; the Rail mutates the rules; and the multi-House format should remain playable from the game system itself.
 
 ## Product direction (provisional; validate fun before money)
 
-- **Core SKU:** 3–10 players (Council flagship + Double Life), with week-long 11–20+ seasons as a mode. 2p Shadow Duel is a bonus mode or future spinoff only if it's fixed.
+- **Core target:** 3–20+ players. Develop 5–7p first so the shared rules engine has a playable, testable base; then extend it through Double Life, 8–10p Council, and the multi-House Republic. Treat 2p Shadow Duel as a bonus mode or future spinoff unless it can be repaired without distorting the 3–20+ system.
 - **Standard retail $45–50** (rigid box, punchboard, cardstock, glass timer; ~$8–11 COGS). Brass/walnut/clay pieces belong to a **$95–120 Deluxe** tier (~$25 COGS). *(v1's "$9–12 COGS for the deluxe dossier box" was corrected in v2.)*
 - Expansion concepts (from v1): themed Dossier decks (*1962 Kremlin*, *Vatican Conclave*, *Boardroom Coup*, *Orbital Mutiny*), Black Mandates, Black Book legacy.
 - **Rule #1 of the business:** ignore art and COGS until real tables say "run it back."
 
 ## Tone reference
 The v1 Master Doc's five roleplayed playthroughs (2/3/5/10/20p) are the canonical **feel** reference, even though their rules are outdated: [archive §7](../archive/source/QUORUM_The_Mole_Master_Design_Document.md).
+
+See the [fractal scale roadmap](fractal-roadmap.md) for the gap between this north star and the current v3 implementation.

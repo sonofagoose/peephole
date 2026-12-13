@@ -7,7 +7,15 @@ supporting evidence only. Label every session with its type.
 |---|---|---|---|
 | Human table | `human` | **High** | Print kit → play → fill in the session log within 24h |
 | Blind LLM-agent game | `agent` | Low/medium: finds exploits and rules holes, not fun | [Workflow](workflows/blind-agent-playtest.md) |
-| Monte Carlo / fuzz | `sim` | Useful for structural rates; weak for psychology | No current v3 simulator. Historical scripts run with `make legacy`; see research/. |
+| Monte Carlo / fuzz | `sim` | Useful for exercising the coded rules; weak for psychology | `make simulate` runs the v3 Council engine for 5–10 players with random legal actions. Historical scripts run with `make legacy`; see research/. |
+
+The simulator executes the one-Chair Council game loop and state-changing card,
+Minister, Ghost Ballot, Seal, Perjury, receipt, and Snap Purge effects. It samples
+actions randomly and does not model negotiation, deception, strategic play, timing,
+or table behavior. Its event rates do not establish balance, fun, or human play.
+Double Life and the multi-House Republic still need mode-specific engines. See
+[the fractal scale roadmap](../design/fractal-roadmap.md) for coverage across
+3–20+ players.
 
 ## Running a human session
 

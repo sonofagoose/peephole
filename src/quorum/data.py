@@ -147,7 +147,10 @@ def load_ruleset(version: str = DEFAULT_VERSION, root: Path = DATA_ROOT) -> Rule
         for m in mode_raw.get("mode", [])
     )
 
-    versions = {m_raw.get("version"), d_raw.get("version"), mode_raw.get("version"), params.get("version")}
+    version_values = [m_raw.get("version"), d_raw.get("version"), mode_raw.get("version"), params.get("version")]
+    if any(not isinstance(value, str) or not value.strip() for value in version_values):
+        raise DataError("Every v3 TOML file must declare a non-empty version string")
+    versions = set(version_values)
     if len(versions) != 1:
         raise DataError(f"Data files disagree on version: {sorted(map(str, versions))}")
 
@@ -161,18 +164,28 @@ def validate(rs: Ruleset) -> None:
     """Structural integrity checks. Raises DataError listing every problem found."""
     errors: list[str] = []
 
+    if not isinstance(rs.version, str) or not rs.version.strip():
+        errors.append("ruleset version must be a non-empty string")
+
     chairs = [m.chair for m in rs.ministers]
     if len(chairs) != len(set(chairs)):
         errors.append("duplicate Minister chair numbers")
     if sorted(chairs) != list(range(1, len(chairs) + 1)):
         errors.append(f"Minister chairs must be 1..N contiguous, got {sorted(chairs)}")
+    minister_slugs = [m.slug for m in rs.ministers]
+    if len(minister_slugs) != len(set(minister_slugs)):
+        errors.append("duplicate Minister slugs")
     for m in rs.ministers:
+        if not m.slug.strip() or not m.name.strip():
+            errors.append(f"Minister {m.chair}: slug and name must be non-empty")
         if m.status not in VALID_STATUS:
             errors.append(f"Minister {m.chair}: bad status {m.status!r}")
         if m.frequency not in VALID_FREQUENCY:
             errors.append(f"Minister {m.chair}: bad frequency {m.frequency!r}")
         if not m.power.strip():
             errors.append(f"Minister {m.chair}: empty power text")
+        if not isinstance(m.min_players, int) or m.min_players < 0:
+            errors.append(f"Minister {m.chair}: min_players must be a non-negative integer")
 
     ids = [d.id for d in rs.dispatches]
     slugs = [d.slug for d in rs.dispatches]
@@ -181,20 +194,39 @@ def validate(rs: Ruleset) -> None:
     if len(slugs) != len(set(slugs)):
         errors.append("duplicate Dispatch slugs")
     for d in rs.dispatches:
+        if not d.slug.strip() or not d.name.strip():
+            errors.append(f"Dispatch {d.id}: slug and name must be non-empty")
         if d.status not in VALID_STATUS:
             errors.append(f"Dispatch {d.id}: bad status {d.status!r}")
+        if not isinstance(d.selfish, bool):
+            errors.append(f"Dispatch {d.id}: selfish must be a boolean")
+        if not isinstance(d.min_players, int) or d.min_players < 0:
+            errors.append(f"Dispatch {d.id}: min_players must be a non-negative integer")
         for side_name, side in (("gold", d.gold), ("red", d.red)):
             if side.kind not in VALID_KINDS:
                 errors.append(f"Dispatch {d.id} {side_name}: bad kind {side.kind!r}")
             if not side.text.strip():
                 errors.append(f"Dispatch {d.id} {side_name}: empty text")
 
+    mode_ids = [m.id for m in rs.modes]
+    if len(mode_ids) != len(set(mode_ids)):
+        errors.append("duplicate Mode ids")
+    valid_mode_ranges: list[range] = []
     for m in rs.modes:
+        if not m.id.strip() or not m.name.strip():
+            errors.append(f"Mode {m.id}: id and name must be non-empty")
         if m.status not in VALID_MODE_STATUS:
             errors.append(f"Mode {m.id}: bad status {m.status!r}")
+        if not isinstance(m.min_players, int) or not isinstance(m.max_players, int):
+            errors.append(f"Mode {m.id}: player bounds must be integers")
+            continue
+        if m.min_players < 2:
+            errors.append(f"Mode {m.id}: min_players must be at least 2")
         if m.min_players > m.max_players:
             errors.append(f"Mode {m.id}: min_players > max_players")
-    covered = sorted(p for m in rs.modes for p in range(m.min_players, m.max_players + 1))
+        else:
+            valid_mode_ranges.append(range(m.min_players, m.max_players + 1))
+    covered = sorted(p for player_range in valid_mode_ranges for p in player_range)
     if len(covered) != len(set(covered)):
         errors.append("Modes overlap in player count")
 

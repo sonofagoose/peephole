@@ -5,6 +5,8 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Iterable
 
+YIELD_ORDER = ("immunity_pardon", "iron_shield_extra_shield")
+
 
 class NoLegalCut(RuntimeError):
     """No legal target even after every protection yielded. Should be impossible in Phase 1."""
@@ -31,10 +33,23 @@ def legal_cut_targets(
     pardoned       - Chairs immune via Immunity Pardon (yield 1st; OQ-002)
     """
     living = set(living)
+    if len(living) < 3:
+        raise ValueError("A Cut is only legal while at least 3 chairs are Living")
     if investigator not in living:
         raise ValueError("Investigator must be Living")
-    extra = set(extra_shields) - {shield}
+    extra = set(extra_shields)
     pardon = set(pardoned)
+    if shield is not None and shield not in living:
+        raise ValueError("Shield holder must be Living")
+    if shield == investigator:
+        raise ValueError("Investigator cannot hold the Shield for this Cut")
+    if not extra <= living:
+        raise ValueError("Extra Shield holders must be Living")
+    if investigator in extra:
+        raise ValueError("Investigator cannot hold an extra Shield for this Cut")
+    if not pardon <= living:
+        raise ValueError("Pardon-protected Chairs must be Living")
+    extra.discard(shield)
     base = living - {investigator} - ({shield} if shield is not None else set())
 
     yielded: list[str] = []
