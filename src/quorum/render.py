@@ -18,6 +18,8 @@ def render_cards(ruleset: Ruleset, players: int) -> str:
         chair_count = players * 2
     elif mode.id == "shadow_duel":
         chair_count = int(mode.raw["chairs"])
+    elif mode.id == "republic":
+        chair_count = 10
     else:
         chair_count = players
 
@@ -88,6 +90,10 @@ def render_deal_text(deal: dict[str, Any]) -> str:
     for row in public["player_seating"]:
         if row.get("public_chair") is None:
             lines.append(f"  {row['label']}")
+        elif row.get("house"):
+            lines.append(
+                f"  Player {row['player']} [{row['house']}]: Chair {row['public_chair']} — {row['minister']}"
+            )
         else:
             lines.append(
                 f"  Player {row['player']}: Chair {row['public_chair']} — {row['minister']}"
@@ -133,6 +139,8 @@ def render_player_handout(handout: dict[str, Any]) -> str:
         f"QUORUM player handout — Player {handout['player']}",
         f"Mode: {handout['mode']} | Rules: v{handout['rules_version']} | Seed: {handout['seed']}",
     ]
+    if assignment.get("house"):
+        lines.append(f"House: {assignment['house']}")
     if assignment.get("public_chair") is not None:
         lines.append(
             f"Public Chair: {assignment['public_chair']} — {assignment.get('minister', 'Minister')}"
@@ -153,6 +161,10 @@ def render_player_handout(handout: dict[str, Any]) -> str:
             )
         ]
         lines.append("Your backing: " + ", ".join(backing))
+    if "vault_peek_chair" in secret:
+        lines.append(
+            f"Opening Vault Peek (P1 komi): Chair {secret['vault_peek_chair']} — {secret['vault_peek_minister']} is in The Vault"
+        )
     if not secret:
         lines.append("No private assignment.")
     lines.append("Keep any secret information on this handout private.")

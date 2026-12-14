@@ -134,10 +134,17 @@ class DealTests(unittest.TestCase):
         self.assertEqual(sorted(chairs), list(range(1, 9)))
         self.assertEqual([len(private["player_secrets"][str(i)]["backing_chairs"]) for i in (1, 2)], [3, 3])
         self.assertEqual(len(private["vault_backing_chairs"]), 2)
+        self.assertIn(private["player_secrets"]["2"]["vault_peek_chair"], private["vault_backing_chairs"])
 
-    def test_incomplete_republic_concept_refuses_a_deal(self) -> None:
-        with self.assertRaisesRegex(ValueError, "still a concept"):
-            make_deal(11, seed=1)
+    def test_republic_deal_partitions_players_into_parallel_houses(self) -> None:
+        deal = make_deal(20, seed=11)
+        self.assertEqual(deal["mode"], "republic")
+        houses = {}
+        for row in deal["public"]["player_seating"]:
+            houses.setdefault(row["house"], []).append(row["player"])
+        self.assertEqual(sorted(houses.keys()), ["North", "South"])
+        self.assertEqual([len(v) for v in houses.values()], [10, 10])
+        self.assertEqual(sorted(p for v in houses.values() for p in v), list(range(1, 21)))
 
 
 class SimulationTests(unittest.TestCase):
@@ -221,9 +228,9 @@ class SimulationTests(unittest.TestCase):
         result = simulate_council(
             5, games=2, seed=721, policy="archetype_mix", ruleset=variant, include_runs=True
         )
-        self.assertEqual(result["rules_version"], "3.1")
+        self.assertEqual(result["rules_version"], rules.version)
         self.assertEqual(len(result["runs"]), 2)
-        self.assertTrue(all(run["rules_version"] == "3.1" for run in result["runs"]))
+        self.assertTrue(all(run["rules_version"] == rules.version for run in result["runs"]))
 
     def test_archetype_policy_uses_distinct_voter_profiles(self) -> None:
         result = simulate_council_game(7, seed=321, policy="archetype_mix")

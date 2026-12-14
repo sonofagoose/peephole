@@ -1,4 +1,4 @@
-# QUORUM v3.1 — 5-Player Cards
+# QUORUM v3.2 — 5-Player Cards
 
 > Generated from data/v3/. Mode: The Council (flagship).
 > Rebuild with make cards PLAYERS=5.

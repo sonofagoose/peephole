@@ -1,9 +1,9 @@
-# QUORUM v3.1 — Tunable Rule Parameters (SOURCE OF TRUTH for numbers)
+# QUORUM v3.2 — Tunable Rule Parameters (SOURCE OF TRUTH for numbers)
 #
 # Every constant the rulebook, the engine, and the sims depend on lives here.
 # Changing a value here is a RULES CHANGE: follow design/workflows/rules-change.md.
 
-version = "3.1"
+version = "3.2"
 
 [seals]
 starting_clean_seals = 3

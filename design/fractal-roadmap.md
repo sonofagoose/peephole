@@ -8,14 +8,14 @@ automated integrity checks can be built before a human session.
 
 ## Intended scale map
 
-| Headcount | Mode | Identity Gradient | Current v3 status | Current code |
+| Headcount | Mode | Identity Gradient | Current v3.2 status | Current code |
 |---:|---|---|---|---|
-| 3–4 | Double Life | One public Chair and one secret Protege per player | Retest; succession edge cases remain open | Seeded deal generation only |
-| 5–7 | Council | One public Chair per player | Flagship; no human session yet | Deal tools, rule primitives, seeded stateful game loop |
-| 8–10 | Full Council | One public Chair per player with provisional roles and Snap Purge | Retest; some role/card text unresolved | Seeded deal, card rendering, and stateful game loop |
-| 11–20 | Fractal Republic | Parallel Houses, shared Parliament, then convergence | Concept; detailed rules are incomplete in the v3 consolidation | Deal generation intentionally refuses this mode |
-| 20+ | Multi-box extension | Additional Houses and/or Parliaments | Not specified well enough to implement | No support |
-| 2 | Shadow Duel | Hidden backing | Experimental side mode, outside the 3–20+ target | Seeded deal generation only |
+| 3–4 | Double Life | One public Chair and one secret Protege per player | Retest; blind rematch caught live `OQ-005` Shield vs Succession collision & `OQ-023` Final-Cut dead text | Deal tools, 3p ballot verifier, and full stateful engine (`double_life.py`) |
+| 5–7 | Council | One public Chair per player | Flagship; blind rematch praised core loop & flagged `OQ-023..025` dead text; no human session yet | Deal tools, rule primitives, exhaustive verifier, stateful engine (`gameplay.py`) |
+| 8–10 | Full Council | One public Chair per player with provisional roles and Snap Purge | Retest; RED Snap Purge & optional Chairs open (`OQ-006..007`) | Deal tools, card rendering, stateful engine (`gameplay.py`) |
+| 11–20 | Fractal Republic | Two parallel Houses, shared Parliament from Day 1, merge at 8 survivors (12 days) | Topology locked (`DL-0009`); cross-House Gallery rules open (`OQ-016`) | Deal tools, partition verifier, stateful parallel-House engine (`republic.py`) |
+| 20+ | Multi-box extension | `ceil(N/10)` parallel Houses merging into Supreme House | Product cap open (`OQ-022`); 24p = 3 Houses of 8 verified in sim | Supported in `republic.py` & verified 11–30p partitions |
+| 2 | Shadow Duel | Hidden backing + P1 Vault Peek + Fortify Locks | Experimental bonus mode; symmetry solved in sim (`49.95%–51.25%` across 20k games, `DL-0010`); human test pending | Deal tools (w/ P1 Vault Peek) and stateful engine (`shadow_duel.py`) |
 
 The source documents disagree on the Republic's operation. The v1 master design
 describes parallel Chambers and a shared Living Gallery; the v3 consolidation
@@ -54,38 +54,37 @@ them.
 - Add replayable event histories and seeded setup so a bug can be reproduced.
 - Expand tests to cover state transitions, edge cases, and data-to-engine drift.
 
-### 2. Implement the 3–4 player Identity Gradient
+### 2. Implement the 3–4 player Identity Gradient (implemented in `double_life.py`)
 
-- Model public Chairs and secret Proteges as separate Chairs owned by one
-  player.
-- Encode Shock Reveal, succession bounce, Ghost Ballot ownership, Speaker
-  promotion, per-Chair Parliament votes, and Coup evaluation.
-- Keep unresolved succession and exposed-Protege behavior identified in OQ-005
-  until there is a source-backed ruling.
+- Public Chairs and Secret Proteges are modeled as distinct Chairs owned by one
+  human (`DLHuman` / `DLChair`).
+- Encodes Shock Reveal, Phase-1 Succession bounce, truthful residual early
+  double-elimination tracking (`13.9%` at 3p, `7.3%` at 4p — reproduced live in
+  blind Match 1), Ghost Ballot ownership, Speaker promotion, per-Chair vs.
+  per-Player Parliament votes, Coup evaluation, and Clean-Seal vs. First-Victim
+  Finale tiebreak comparison.
+- Unresolved `OQ-005` (`Shield vs. Succession` priority + Shadow self-vote loophole)
+  and `OQ-012` (Clean Seal hoarding) remain open pending designer review.
 
-### 3. Complete the 5–10 player Council range
+### 3. Complete the 5–10 player Council range (implemented in `gameplay.py`; v3.3 card/Chair pass pending)
 
-- Make 5–7 the canonical baseline with no provisional content in its default
-  setup.
-- Add explicit 8–10 role and Snap Purge rules, including both RED effects.
-- Check that the transition system remains valid at every supported count from
-  5 through 10.
+- 5–7 is canonical with no provisional content; blind Game 3 (`seed 503103`)
+  surfaced 5p dead-text RED Dispatches (`OQ-023`), `0/3` Black File lies (`OQ-024`),
+  and 5p Chair dead zones (`OQ-025`).
+- Explicit 8–10 provisional roles (`OQ-007`) and RED Snap Purge text (`OQ-006`) remain open.
 
-### 4. Build the multi-House Republic
+### 4. Build the multi-House Republic (parallel-House kernel implemented in `republic.py`)
 
-- Specify chamber sizes and assignment for every supported total, especially
-  11–13 players.
-- Define whether each House elects its own Speaker, how the shared Gallery
-  chooses a Speaker, how federal powers affect independent House state, and how
-  cross-House movement works.
-- Define double-cut rounds, convergence conditions, the joint Parliament's
-  voting weight, and the multi-First-Victim Finale tie.
-- Make chamber count configurable so “20+” has a precise meaning. Decide
-  whether it means more than two boxes, larger Houses, or a fixed maximum.
-- Test the Republic as concurrent instances of the shared loop plus explicit
-  federation transitions. Do not simulate it as a flat 20-player Council.
+- Core 20-player topology is locked (`DL-0009`): Two 10-Seat Houses running in
+  parallel (1 round = 1 day), shared Parliament from Day 1, merging into one 8-seat
+  Supreme House on Day 6 (12 days total).
+- Generalizes across 11–30+ players via `partition_houses` (`ceil(N/10)` Houses),
+  running concurrent instances of the shared ballot/Cut rules kernel with explicit
+  convergence transitions and multi-First-Victim tiebreak.
+- Cross-House Gallery powers (Federal Decree, Subpoena, Reshuffle), 11–13p edge
+  tuning, and official 20+ box cap remain tracked in `OQ-016` and `OQ-022`.
 
-### 5. Add time-scale profiles
+### 5. Add time-scale profiles (future companion module)
 
 - Separate game state transitions from clocks and facilitation schedules.
 - Define fast, standard, and slow-burn profiles in data.
@@ -93,27 +92,21 @@ them.
 
 ## Current automated coverage
 
-- `make test` checks the current pure rule helpers, data, generated materials,
-  and seeded setup packets.
-- `make verify` exhaustively checks Council Phase-1 ballot profiles for 5–7
-  players and modeled Cut-protection combinations for 3–7 Living Chairs.
-- `make simulate` runs the stateful v3 one-Chair Council loop for 5–10 players,
-  including Dispatch and Minister state effects, Ghost Ballots, Seals, Perjury,
-  receipts, and Snap Purge. It supports random and hand-coded archetype policies
-  and reports outcomes by archetype. It models discrete choices, not open-ended
-  table talk or human strategy; its event rates are not evidence of balance or
-  human experience.
-- None of these checks validates Double Life, the completeness of 8–10 player
-  content, Republic federation, time-scale facilitation, fun, teachability, or
-  social engagement.
+- `make test` runs 56 standard-library tests covering pure rule helpers, TOML data,
+  generated card sheets, 2–20+ seeded deals, and all four stateful mode engines
+  (`shadow_duel.py`, `double_life.py`, `gameplay.py`, `republic.py`).
+- `make verify` exhaustively checks Council Phase-1 ballot profiles (28,712),
+  Double Life 3p ballot profiles (371), Cut-protection combinations (140,768),
+  and Republic 11–30p House partitions (20).
+- `make simulate` runs reproducible batches across any player count from 2 to 20+.
+  Heuristic policies test structural invariants and incentives, never human fun,
+  teachability, or social engagement.
 
 ## Remaining design questions
 
-- **OQ-005:** Double Life succession and ownership edge cases.
-- **OQ-006–007:** Full Council RED Snap Purge effects and optional Chairs.
-- **OQ-016:** Reconcile the Republic in v1 with the thinner v3 concept and
-  specify its chamber, Gallery, merge, and clock rules.
-- **OQ-022:** Define the supported maximum and box/chamber topology for
-  “20+ players.”
+- **OQ-005 & OQ-012:** Double Life `Shield vs. Succession` priority, Shadow self-vote loophole, and Clean-Seal hoarding.
+- **OQ-023–025:** 5p/3p Final-Cut RED Dispatch dead text, `0/7` Black File lies (`★` Temptation tuning), and 5p Chair dead zones (`#5 Prosecutor`, `#4 Envoy`, `#2 Spymaster`).
+- **OQ-006–007:** Full Council RED Snap Purge effects and optional Chairs 8–10.
+- **OQ-016 & OQ-022:** Cross-House Gallery powers and official 20+ topology cap.
 - **OQ-020:** Human playtests remain necessary for fun, pacing, teachability,
   engagement, and whether groups want to play again.

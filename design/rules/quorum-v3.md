@@ -1,7 +1,7 @@
-# QUORUM — Working Rules v3.1
+# QUORUM — Working Rules v3.2
 
-> **Status:** WORKING BASELINE; not yet validated in a human playtest. Open questions below identify unresolved rules and temporary rulings.
-> **Built from:** v2.0 Playtest Kit (base) + v3.0 Surgical Patch (overrides), with v3.1 softlock clarifications. v1 Master Doc is history.
+> **Status:** WORKING BASELINE; not yet validated in a human playtest. Open questions below identify unresolved rules, blind-agent findings (`OQ-023..027`), and temporary rulings.
+> **Built from:** v2.0 Playtest Kit (base) + v3.0 Surgical Patch (overrides), v3.1 election safety rulings (`DL-0007`), and v3.2 designer locks + Shadow Duel symmetry (`DL-0008..0010`). v1 Master Doc is history.
 > **Numbers** (timers, caps, penalties) are mirrored from [`data/v3/rules.toml`](../../data/v3/rules.toml).
 > **Card text** lives only in [`data/v3/ministers.toml`](../../data/v3/ministers.toml) and
 > [`data/v3/dispatches.toml`](../../data/v3/dispatches.toml). The print sheet
@@ -67,7 +67,7 @@
   - **#2 → The Shield**, but only if #2 has more than 0 votes **and** is untied (*Iron Shield* and *The Envoy* modify this). The Shield clears Empty Suit and protects against the next Cut.
 - **Tie for #1:**
   1. Dump the Tiebreak Cup, counting only slips for the tied leaders.
-  2. Still tied: the tied leader on the First Victim's starred slip wins.
+  2. Still tied: the tied leader on the First Victim's starred slip wins. *(If the pre-cast starred slip names a candidate not among the remaining tied leaders, the First Victim chooses directly among those remaining leaders — working ruling, `⚠ OQ-027`.)*
   3. **Round 1** (empty Parliament): 30-second runoff. If still tied, the earliest declarer in First-Call order wins.
 
 ### Beat 3: The Court (3:00, and the timer NEVER pauses)
@@ -180,31 +180,33 @@ Same rules, with these changes:
 6. **Phase 2 & Finale:** each player casts **1 Parliament vote per Dead Chair they openly own** (`⚠ OQ-005`: per-chair versus per-player). At Final Two, reveal any hidden Proteges. If **both Finalists belong to one player**, that player wins instantly (**Coup**). Otherwise Parliament votes.
 7. **Finale tiebreak:** 3p uses **most remaining Clean Seals**, then the First Victim. 4p uses the First Victim.
 
-### 8.4 Big Brother Republic, 11–20+p *(CONCEPT)*
-Week-long: 1 round = 1 real day. **Two 10-seat Houses** run in parallel, sharing one Parliament chat from Day 1. When the Houses reach 4 survivors each (around Day 6), they **merge into one 8-seat House**. Total about 12 days. Detailed rules are not written yet (`⚠ OQ-016`).
+### 8.4 Big Brother Republic, 11–20+p *(LOCKED TOPOLOGY `DL-0009`; cross-House Gallery rules open `⚠ OQ-016`)*
+Time scales with headcount (no gong, no speedrun): **1 round = 1 real day**. At 20 players, **Two 10-Seat Houses** run in parallel, sharing one Parliament chat from Day 1. When each House reaches 4 survivors (Day 6, 8 Living / 12 Dead), they **merge into one 8-seat Supreme House** for Days 7–12 (12 days total). Parallel House execution is simulated in `src/quorum/republic.py`; cross-House Gallery powers and 11p/21+ details remain open (`⚠ OQ-016`, `⚠ OQ-022`).
 
-### 8.5 Shadow Duel, 2p *(EXPERIMENTAL; the sims do not support the v3 fix, `⚠ OQ-013`)*
+### 8.5 Shadow Duel, 2p *(EXPERIMENTAL — symmetry balanced in v3.2 `DL-0010`; human booth test pending `⚠ OQ-013`)*
 - **Setup:** 8 Chairs. Deal **3 Backing cards** face-down to each player and **2 to the Vault** (unaligned). Each player gets 3 Clean Seals.
-- **Phase 1 (Rounds 1–4; P0 is active in R1 and R3, P1 in R2 and R4):**
+  - **Opening Vault Peek (P1 komi):** Before Round 1 starts, **P1 secretly peeks at 1 of the 2 Vault cards** and returns it face-down.
+- **Turn Order (`Snake ABBA-AB`):** Phase 1 active order is **P0, P1, P1, P0** (Rounds 1–4); Phase 2 active order is **P0, P1** (Rounds 5–6).
+- **Phase 1 (Rounds 1–4):**
   - **Slate:** the active player names 3 Living Chairs (at least 1 Knife-eligible).
   - **I Cut, You Choose:** the opponent puts the **Knife** on 1 eligible Chair of the 3 and the **Shield** on a second.
   - **Court (1:30):** the active player wields the Knife: draws 2, plays 1, burns 1. Either player may activate any Living Chair's power (except the Knife Chair's, and never on itself) by handing 1 Clean Seal to the opponent. The non-active player may pay 1 Seal to the active player to inspect the card just burned.
   - **Cut:** the active player cuts 1 unprotected Chair. Backing stays secret. Cut #1 is the First Victim.
 - **Flip at 4 Living / 4 Dead:** board to RED, and **The Black File is flipped face-up**. Any Seal-backed lie it proves flips that Seal to BROKEN.
-- **Phase 2 (v3: P1 active in R5, P0 in R6):**
-  - **Simultaneous blind Audience bids:** each player secretly picks one Dead Chair and a Seal bid. Swinging a Chair costs 1, or 2 to re-swing a Chair the opponent already swung. If both pick the same Chair, the higher bid wins and pays; on a tie both bids bounce and nobody pays. **Fortify:** you may bid on your **own** Dead Chair to lock it (the exact lock rules are undefined).
+- **Phase 2 (Rounds 5–6: P0 active R5, P1 active R6):**
+  - **Simultaneous blind Audience bids with Fortify Lock:** each player secretly picks one Dead Chair and a Seal bid. Swinging an unswung Chair costs 1 Seal; re-swinging an opponent's unlocked Chair costs 2 Seals. If both pick the same Chair, the higher bid wins and pays; on a tie both bids bounce and nobody pays. **Fortify Lock:** if you win a bid on your **own** unswung Dead Chair, flip its Backing card face-up to **lock** it permanently to your side (it can never be re-swung).
   - The **non-active** player assigns the Knife to any eligible Living Chair (no back-to-back). The active player cuts 1 other Chair.
-- **Finale (2 Living / 6 Dead):** reveal all Backing and the Vault.
+- **Finale (2 Living / 6 Dead):** reveal all remaining Backing and Vault cards.
   - **Coup:** if one player owns both Finalists, or owns one and the other is Vault, that player wins.
-  - Otherwise each Dead Chair votes for its owner, or for whoever swung it (unswung Vault Chairs abstain). Apply −1 Empty Suit per Finalist Chair.
-  - **Tie:** whoever owns or swung the First Victim wins. If it's an unswung Vault Chair, most Clean Seals wins.
+  - Otherwise each Dead Chair votes for its owner, or for whoever swung/fortified it (unswung Vault Chairs abstain). Apply −1 Empty Suit per Finalist Chair.
+  - **Tie (Speaker Succession Cascade):** whoever controls **Cut #1 (First Victim)** wins. If Cut #1 is an unswung Vault Chair, cascade down Cut #2 → Cut #3 → ... until a controlled/owned Dead Chair breaks the tie (fallback: most remaining Clean Seals).
 
 ---
 
 ## 9. Optional & Parked Modules
 
-### 9.1 Protocol 0: First-Night Envelope *(optional)*
-Deal everyone a folded slip reading `CLEAN — FIND THE MOLE` and place a sealed envelope reading `THE FILE WAS EMPTY. THERE WAS NEVER A MOLE.` Open it after the winner is crowned. Evidence so far: in the blind agent test, every agent forgot the Mole after Round 1, and Game 2 without it played better (`⚠ OQ-014`).
+### 9.1 Protocol 0: First-Night Envelope *(LOCKED OPTIONAL ONLY `DL-0008`)*
+QUORUM is standalone pure political game theory; Protocol 0 stays strictly as an optional first-night envelope, never a core dependency. If used on a group's first night, deal everyone a folded slip reading `CLEAN — FIND THE MOLE` and place a sealed envelope reading `THE FILE WAS EMPTY. THERE WAS NEVER A MOLE.` Open it after the winner is crowned.
 
 ### 9.2 Parked (cut from the base game in v2; candidates for expansions)
 Anonymous Leaks · formal Subpoenas · Custom Law Tiles · the 12 Black Mandates (Envelope II) · The Black Book and Incumbent's Collar (legacy) · the 20p synced-gong Fractal Republic. Full text is in the [v1 Master Doc](../../archive/source/QUORUM_The_Mole_Master_Design_Document.md) (§§4.2, 4.4, 5.4, 6.3). See `⚠ OQ-015`.

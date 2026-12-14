@@ -42,15 +42,14 @@ data rather than duplicating them in Python.
 - make help shows project commands.
 - make validate loads and structurally validates the TOML files.
 - make cards regenerates the default 5-player card sheet.
-- make deal ARGS="--players 5 --seed 294787" creates a reproducible facilitator deal.
+- make deal ARGS="--players 5 --seed 294787" creates a reproducible facilitator deal (supports 2–20+ players).
 - make legacy runs the archived v2 and v3 scripts without editing them.
-- make test runs standard-library unit tests.
-- make verify exhaustively checks current Council ballot and Cut invariants.
+- make test runs standard-library unit tests covering data, rules, deals, and all 2–24+ mode engines.
+- make verify exhaustively checks Council ballot, Double Life 3p ballot, Cut protection, and Republic 11–30p partition invariants.
 - make simulate PLAYERS=5 ARGS="--games 1000 --seed 294787" runs the stateful
-  v3 one-Chair Council engine, including card and Minister state effects, through
-  Finale. It uses random legal actions, so it does not establish human strategy
-  or experience; Double Life and multi-House Republic adapters are not in the
-  engine yet.
+  v3.2 engine across the full 2–20+ Identity Gradient: Shadow Duel (2p), Double Life
+  (3–4p), Council / Full Council (5–10p), and Multi-House Republic (11–20+p). Always
+  label simulation output as `sim` (never human playtest evidence).
 
 When the user requests tests or verification, use the checks appropriate to the
 change and report exactly what ran. Do not infer that legacy simulation output
@@ -59,5 +58,5 @@ validates new rules.
 For mode-structure or engine-architecture changes, consult
 design/fractal-roadmap.md; do not let the Council-first implementation plan
 quietly become a 5–7-player-only product direction. Use make test and make verify
-after rule-kernel changes. Use make simulate to exercise the implemented v3
-Council loop and label its random policy and mode coverage.
+after rule-kernel changes. Use workspace skills under `.agents/skills/`
+(`rules-change`, `playtest-debrief`, `blind-agent-playtest`) when applicable.

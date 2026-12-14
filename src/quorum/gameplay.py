@@ -53,6 +53,7 @@ class Pact:
     holder: int
     protected_chair: int
     round_made: int
+    expires_round: int = 0
     state: str = "clean"              # clean | broken | returned
 
 
@@ -79,6 +80,7 @@ class RandomCouncilGame:
     """
 
     ARCHETYPES = frozenset({"RANDOM", "DIPLOMAT", "BACKSTABBER", "PASSIVE_GOAT", "CHAOS", "BLOC_ALLY", "CHECKED_OUT"})
+    JURY_STYLES = frozenset({"mixed", "strategic", "bitter"})
 
     def __init__(
         self,
@@ -88,9 +90,13 @@ class RandomCouncilGame:
         ruleset: Ruleset | None = None,
         policy: str = "random",
         archetypes: list[str] | None = None,
+        jury_style: str = "mixed",
     ):
         if not 5 <= players <= 10:
             raise ValueError("The stateful Council simulator supports 5–10 players")
+        if jury_style not in self.JURY_STYLES:
+            raise ValueError(f"jury_style must be one of {sorted(self.JURY_STYLES)}")
+        self.jury_style = jury_style
         self.ruleset = ruleset or load_ruleset()
         mode = self.ruleset.mode_for(players)
         if mode.id not in {"council", "full_council"}:
@@ -150,6 +156,8 @@ class RandomCouncilGame:
         self.discard: list[int] = []
         self.black_file: list[int] = []
         self.public_black_file: set[int] = set()
+        self.peeked_black_file: set[int] = set()
+        self.last_peeked_top2: set[int] = set()
         self.rail: list[ActiveDecree] = []
         self.pacts: list[Pact] = []
         self.receipts: list[Receipt] = []
@@ -225,6 +233,11 @@ class RandomCouncilGame:
         return 1
 
     def _draw_two(self) -> tuple[Dispatch, Dispatch]:
+        if len(self.deck) < 2 and self.discard:
+            self.deck.extend(self.discard)
+            self.discard.clear()
+            self.rng.shuffle(self.deck)
+            self._event("dispatch_deck_reshuffled", deck_size=len(self.deck))
         if len(self.deck) < 2:
             raise RuntimeError("Dispatch deck cannot supply two cards")
         ids = (self.deck.pop(), self.deck.pop())
@@ -268,16 +281,48 @@ class RandomCouncilGame:
             self.public_black_file.update(self.last_draw)
             self._event("receipt_revealed_draw", cards=list(self.last_draw))
 
+    def _score_dispatch(self, investigator: int, card: Dispatch, phase: int) -> float:
+        player = self.players[investigator]
+        if player.archetype == "RANDOM":
+            return self.rng.random()
+        val = 0.5 + self.rng.uniform(0.0, 0.8)
+        slug = card.slug
+        my_receipts = sum(1 for r in self.receipts if r.betrayer == investigator and not r.burned)
+        my_clean_pacts = sum(1 for p in self.pacts if p.owner == investigator and p.state == "clean")
+        if card.selfish:
+            if slug == "executive_privilege" and ((phase == 1 and my_clean_pacts) or (phase == 2 and my_receipts)):
+                val += 2.5
+            elif slug == "immunity_pardon" and phase == 1:
+                val += 1.8
+            elif slug == "clemency" and ((phase == 1 and my_clean_pacts) or (phase == 2 and player.empty_suit)):
+                val += 1.6
+            elif slug in {"blackmail_dossier", "coronation", "shadow_broker"}:
+                val += 1.4 if player.archetype in {"BACKSTABBER", "CHAOS"} else 0.7
+        elif slug in {"open_gallery", "audit_the_vault"} and self.black_file:
+            val += 0.9 if player.archetype == "DIPLOMAT" else 0.2
+        return val
+
     def _play_or_repeal(self, investigator: int, phase: int) -> None:
         first, second = self._draw_two()
         if self.rng.random() < 0.04 and self.rail:
             self.black_file.extend((first.id, second.id))
+            if self.last_peeked_top2:
+                self.peeked_black_file.update(cid for cid in (first.id, second.id) if cid in self.last_peeked_top2)
+                self.last_peeked_top2.clear()
             repealed = self.rng.choice(self.rail)
             self.rail.remove(repealed)
             self._event("both_dispatches_burned_repeal", repealed=self._card(repealed.card_id).slug)
             return
-        played, burned = self.rng.choice(((first, second), (second, first)))
+        if self.players[investigator].archetype == "RANDOM":
+            played, burned = self.rng.choice(((first, second), (second, first)))
+        else:
+            s1 = self._score_dispatch(investigator, first, phase)
+            s2 = self._score_dispatch(investigator, second, phase)
+            played, burned = (first, second) if s1 >= s2 else (second, first)
         self.black_file.append(burned.id)
+        if burned.id in self.last_peeked_top2:
+            self.peeked_black_file.add(burned.id)
+        self.last_peeked_top2.clear()
         self.discard.append(played.id)
         self._event("dispatch_burned", card=self._card(burned.id).slug, card_id=burned.id)
 
@@ -564,8 +609,15 @@ class RandomCouncilGame:
                 self._event("phase1_runoff", tied=leaders, winner=runoff_winner)
             else:
                 cup = [self._preferred_vote(chair, leaders) for chair in self.dead]
+                cup_tally = Counter({c: 0 for c in leaders})
+                cup_tally.update(cup)
+                cmx = max(cup_tally.values()) if cup_tally else 0
+                c_leaders = [c for c in leaders if cup_tally[c] == cmx]
                 if self.first_victim is not None:
                     first_victim_slip = cup[self.dead.index(self.first_victim)]
+                    if first_victim_slip not in c_leaders:
+                        first_victim_slip = self._preferred_vote(self.first_victim, c_leaders)
+                        self._event("first_victim_live_tiebreak_pick", tied=c_leaders, pick=first_victim_slip)
         return resolve_phase1_ballot(
             candidates,
             votes,
@@ -600,6 +652,7 @@ class RandomCouncilGame:
                 return
             player.used_power_game = True
             peek = list(reversed(self.deck[-2:])) if len(self.deck) >= 2 else list(reversed(self.deck))
+            self.last_peeked_top2.update(peek)
             self._event("spymaster_peek", owner=owner, beneficiary=beneficiary, cards=peek)
         elif slug == "censor":
             active = [d for d in self.rail]
@@ -664,6 +717,7 @@ class RandomCouncilGame:
             player.used_power_round = True
             player.used_power_game = True
             peek = list(reversed(self.deck[-2:])) if len(self.deck) >= 2 else list(reversed(self.deck))
+            self.last_peeked_top2.update(peek)
             self._event("spymaster_peek", owner=owner, beneficiary=beneficiary, cards=peek)
             self._event("minister_power_used", owner=owner, actor=owner, minister="spymaster", beneficiary=beneficiary)
 
@@ -699,14 +753,21 @@ class RandomCouncilGame:
             holder = self.rng.choice(others)
             protected = holder
         self.players[owner].clean_seals -= 1
-        self.pacts.append(Pact(owner, holder, protected, self.round))
-        self._event("pact_seal_given", owner=owner, holder=holder, protected=protected)
+        # Half of pacts bind through next round so multi-round promises & Executive Privilege are live.
+        expires = self.round + (1 if (phase == 1 and self.rng.random() < 0.50) else 0)
+        self.pacts.append(Pact(owner, holder, protected, self.round, expires_round=expires))
+        self._event("pact_seal_given", owner=owner, holder=holder, protected=protected, expires_round=expires)
 
     def _gavel_call(self, cut: int) -> None:
-        active_pacts = [p for p in self.pacts if p.round_made == self.round and p.state == "clean"]
+        active_pacts = [p for p in self.pacts if p.state == "clean"]
         for pact in active_pacts:
-            broken = cut == pact.protected_chair
-            if not broken or self._has_decree("clemency"):
+            broken = cut == pact.protected_chair and self.last_investigator == pact.owner
+            expired = pact.expires_round <= self.round
+            if not broken:
+                if expired:
+                    self._return_pact(pact)
+                continue
+            if self._has_decree("clemency"):
                 self._return_pact(pact)
                 continue
             holder = self.players[pact.holder]
@@ -841,10 +902,10 @@ class RandomCouncilGame:
             self.first_victim = target
             self.speaker = target
             self._event("speaker_named", chair=target)
+        self.last_investigator = investigator
         self._gavel_call(target)
         for chair in pardoned:
             self.pardons_next_round.pop(chair, None)
-        self.last_investigator = investigator
         return target
 
     def _forced_snap_purge(self) -> int | None:
@@ -1031,18 +1092,38 @@ class RandomCouncilGame:
                     value += 5.0
                 if finalist in player.betrayed_by:
                     value -= 5.0
-                if player.killed_by == finalist:
-                    value -= 6.0
+                j_style = self.jury_style
+                if j_style == "mixed":
+                    j_style = "strategic" if ((voter * 37) % 100) < 50 else "bitter"
                 receipts_on_finalist = sum(
                     1 for receipt in self.receipts
                     if receipt.betrayer == finalist and not receipt.burned
                 )
-                value -= receipts_on_finalist * (4.0 if player.archetype == "BACKSTABBER" else 1.5)
-                return value + self.rng.uniform(-1.0, 1.0)
+                if j_style == "strategic":
+                    if not self.players[finalist].empty_suit:
+                        value += 1.6
+                    if self.players[finalist].archetype == "PASSIVE_GOAT":
+                        value -= 1.8
+                    if player.killed_by == finalist:
+                        value -= 0.4
+                    value -= receipts_on_finalist * 0.8
+                else:
+                    if player.killed_by == finalist:
+                        value -= 5.0
+                    if self.players[finalist].archetype == "PASSIVE_GOAT":
+                        value += 0.5
+                    value -= receipts_on_finalist * (3.5 if player.archetype == "BACKSTABBER" else 1.5)
+                return value + self.rng.uniform(-0.8, 0.8)
 
             return max(finalists, key=score)
 
-        votes = [finale_vote(chair) for chair in self.dead]
+        votes: list[int] = []
+        fv_actual_vote: int | None = None
+        for chair in self.dead:
+            choice = finale_vote(chair)
+            votes.append(choice)
+            if chair == self.first_victim:
+                fv_actual_vote = choice
         receipts: Counter[int] = Counter(
             r.betrayer for r in self.receipts if not r.burned and r.betrayer in finalists
         )
@@ -1051,8 +1132,8 @@ class RandomCouncilGame:
         }
         if self.finale_tie_favor in finalists:
             fv_pick = self.finale_tie_favor
-        elif self.first_victim is not None:
-            fv_pick = self._preferred_vote(self.first_victim, finalists)
+        elif fv_actual_vote in finalists:
+            fv_pick = fv_actual_vote
         else:
             fv_pick = self.rng.choice(finalists)
         self.finale_result = score_finale(
@@ -1078,6 +1159,8 @@ class RandomCouncilGame:
                 for voter, choice in zip(self.dead, votes)
             ]
         self._event("finale", **finale_event)
+        unique_burns = set(self.black_file)
+        unique_exposed = (self.public_black_file | self.peeked_black_file) & unique_burns
         return {
             "model": "policy_v3_council",
             "rules_version": self.ruleset.version,
@@ -1085,11 +1168,15 @@ class RandomCouncilGame:
             "players": self.players_count,
             "seed": self.seed,
             "policy": self.policy,
+            "jury_style": self.jury_style,
             "archetypes": {chair: player.archetype for chair, player in self.players.items()},
             "winner": self.finale_result.winner,
             "finalists": finalists,
             "first_victim": self.first_victim,
             "rounds": {"phase1": self.phase1_round, "phase2": self.phase2_round, "total": self.round},
+            "black_file_unique_burns": len(unique_burns),
+            "black_file_unique_exposed": len(unique_exposed),
+            "black_file_unique_exposure_rate": (len(unique_exposed) / len(unique_burns)) if unique_burns else 0.0,
             "event_counts": dict(sorted(self.counts.items())),
             "receipts_created": sum(1 for r in self.receipts),
             "receipts_unburned": sum(1 for r in self.receipts if not r.burned),
@@ -1120,6 +1207,7 @@ def simulate_council_game(
     ruleset: Ruleset | None = None,
     policy: str = "random",
     archetypes: list[str] | None = None,
+    jury_style: str = "mixed",
 ) -> dict[str, Any]:
     return RandomCouncilGame(
         players,
@@ -1127,4 +1215,5 @@ def simulate_council_game(
         ruleset=ruleset,
         policy=policy,
         archetypes=archetypes,
+        jury_style=jury_style,
     ).run()

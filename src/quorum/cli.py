@@ -1,4 +1,4 @@
-"""Command-line tools for QUORUM design and playtest setup."""
+"""Command-line tools for QUORUM design, playtest setup, and 2–20+ simulation."""
 
 from __future__ import annotations
 
@@ -11,13 +11,16 @@ from typing import Sequence
 
 from quorum.data import DATA_ROOT, DEFAULT_VERSION, DataError, load_ruleset
 from quorum.deal import make_deal
+from quorum.double_life import simulate_double_life, simulate_double_life_game
+from quorum.gameplay import simulate_council_game
 from quorum.render import (
     player_handout,
     render_cards,
     render_deal_text,
     render_player_handout,
 )
-from quorum.gameplay import simulate_council_game
+from quorum.republic import simulate_republic, simulate_republic_game
+from quorum.shadow_duel import simulate_shadow_duel, simulate_shadow_duel_game
 from quorum.simulation import simulate_council
 from quorum.verification import verify_core_rules
 
@@ -114,26 +117,69 @@ def _legacy(_: argparse.Namespace) -> int:
 
 def _verify(_: argparse.Namespace) -> int:
     counts = verify_core_rules()
-    print("Core Council invariant check passed.")
-    print(f"  Phase-1 slates checked: {counts['phase1_slates']:,}")
-    print(f"  Phase-1 vote profiles checked: {counts['phase1_vote_profiles']:,}")
-    print(f"  Cut protection profiles checked: {counts['cut_protection_profiles']:,}")
-    print("  Scope: ballot/cut structure only; no card effects, strategy, balance, or human evidence.")
+    print("Core fractal invariant check passed.")
+    print(f"  Council Phase-1 slates checked:      {counts['phase1_slates']:,}")
+    print(f"  Council Phase-1 vote profiles:       {counts['phase1_vote_profiles']:,}")
+    print(f"  Double Life 3p ballot profiles:      {counts['double_life_ballot_profiles']:,}")
+    print(f"  Cut protection profiles checked:     {counts['cut_protection_profiles']:,}")
+    print(f"  Republic 11–30p House partitions:    {counts['republic_partitions']:,}")
+    print("  Scope: ballot/cut/partition invariants only; no strategy, balance, or human evidence.")
     return 0
 
 
 def _simulate(args: argparse.Namespace) -> int:
-    if args.trace:
-        if args.games != 1:
-            raise ValueError("--trace requires --games 1")
-        result = simulate_council_game(
-            args.players, seed=args.seed, policy=args.policy, ruleset=_load(args)
-        )
+    rules = _load(args)
+    players = args.players
+    if args.trace and args.games != 1:
+        raise ValueError("--trace requires --games 1")
+
+    if players == 2:
+        p0 = (args.p0_policy or args.policy or "SMART").upper()
+        p1 = (args.p1_policy or args.policy or "SMART").upper()
+        if args.trace:
+            result = simulate_shadow_duel_game(p0_policy=p0, p1_policy=p1, seed=args.seed, ruleset=rules)
+        else:
+            result = simulate_shadow_duel(games=args.games, seed=args.seed, p0_policy=p0, p1_policy=p1, ruleset=rules)
+    elif players in (3, 4):
+        pol = args.policy or "smart"
+        if args.trace:
+            result = simulate_double_life_game(
+                players, seed=args.seed, ruleset=rules, policy=pol,
+                finale_tiebreak=args.finale_tiebreak,
+                parliament_vote_mode=args.parliament_vote_mode,
+            )
+        else:
+            result = simulate_double_life(
+                players, games=args.games, seed=args.seed, ruleset=rules, policy=pol,
+                finale_tiebreak=args.finale_tiebreak,
+                parliament_vote_mode=args.parliament_vote_mode,
+            )
+    elif 5 <= players <= 10:
+        pol = args.policy or "random"
+        if args.trace:
+            result = simulate_council_game(
+                players, seed=args.seed, policy=pol, jury_style=args.jury_style, ruleset=rules
+            )
+        else:
+            result = simulate_council(
+                players, games=args.games, seed=args.seed, policy=pol,
+                jury_style=args.jury_style, ruleset=rules,
+            )
+    elif players >= 11:
+        pol = args.policy or "archetype_mix"
+        if args.trace:
+            result = simulate_republic_game(
+                players, seed=args.seed, ruleset=rules, policy=pol,
+                houses=args.houses, bloc_placement=args.bloc_placement,
+            )
+        else:
+            result = simulate_republic(
+                players, games=args.games, seed=args.seed, ruleset=rules, policy=pol,
+                houses=args.houses, bloc_placement=args.bloc_placement,
+            )
     else:
-        result = simulate_council(
-            args.players, games=args.games, seed=args.seed, policy=args.policy,
-            ruleset=_load(args),
-        )
+        raise ValueError(f"Unsupported player count: {players}")
+
     print(json.dumps(result, indent=2))
     return 0
 
@@ -141,7 +187,7 @@ def _simulate(args: argparse.Namespace) -> int:
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="quorum",
-        description="QUORUM design and playtest setup tools",
+        description="QUORUM design, playtest setup, and 2–20+ simulation tools",
     )
     subparsers = parser.add_subparsers(dest="command", required=True)
 
@@ -155,7 +201,7 @@ def build_parser() -> argparse.ArgumentParser:
     _common_data_args(cards)
     cards.set_defaults(handler=_cards)
 
-    deal = subparsers.add_parser("deal", help="generate a facilitator setup packet")
+    deal = subparsers.add_parser("deal", help="generate a facilitator setup packet (2–20+ players)")
     deal.add_argument("--players", type=int, required=True)
     deal.add_argument("--seed", type=int, help="integer seed for a reproducible deal")
     deal.add_argument("--player", type=int, help="print only this player's handout")
@@ -166,16 +212,23 @@ def build_parser() -> argparse.ArgumentParser:
     legacy = subparsers.add_parser("legacy", help="run the archived v2 and v3 simulators unchanged")
     legacy.set_defaults(handler=_legacy)
 
-    verify = subparsers.add_parser("verify", help="exhaustively check core Council rule invariants")
+    verify = subparsers.add_parser("verify", help="exhaustively check core fractal rule invariants")
     verify.set_defaults(handler=_verify)
 
     simulate = subparsers.add_parser(
-        "simulate", help="simulate v3 Council games with random or archetype policies"
+        "simulate", help="simulate any QUORUM mode across 2–20+ players"
     )
-    simulate.add_argument("--players", type=int, choices=tuple(range(5, 11)), default=5)
+    simulate.add_argument("--players", type=int, default=5)
     simulate.add_argument("--games", type=int, default=1_000)
     simulate.add_argument("--seed", type=int, help="integer seed for a reproducible run")
-    simulate.add_argument("--policy", choices=("random", "archetype_mix"), default="random")
+    simulate.add_argument("--policy", default=None, help="mode-appropriate policy (e.g. random, archetype_mix, smart, SMART)")
+    simulate.add_argument("--jury-style", choices=("mixed", "strategic", "bitter"), default="mixed")
+    simulate.add_argument("--p0-policy", default=None, help="2p Shadow Duel P0 policy")
+    simulate.add_argument("--p1-policy", default=None, help="2p Shadow Duel P1 policy")
+    simulate.add_argument("--finale-tiebreak", choices=("clean_seals_then_fv", "first_victim"), default=None)
+    simulate.add_argument("--parliament-vote-mode", choices=("per_chair", "per_player"), default="per_chair")
+    simulate.add_argument("--houses", type=int, default=None, help="Republic parallel House count")
+    simulate.add_argument("--bloc-placement", choices=("same_house", "split_houses"), default="same_house")
     simulate.add_argument("--trace", action="store_true", help="include one game's event trace; requires --games 1")
     _common_data_args(simulate)
     simulate.set_defaults(handler=_simulate)

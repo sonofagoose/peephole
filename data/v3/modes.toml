@@ -1,11 +1,11 @@
-# QUORUM v3.1 — Modes by Player Count (The Identity Gradient)
+# QUORUM v3.2 — Modes by Player Count (The Identity Gradient)
 #
 # status: "flagship"     = intended flagship; prioritize human playtests
 #         "retest"       = patched in v3, needs human re-test before going on the box
-#         "experimental" = bonus/spinoff; sim evidence currently AGAINST the v3 fix
-#         "concept"      = format sketch only; no full ruleset yet
+#         "experimental" = bonus/spinoff mode; verified in simulation, needs human test
+#         "concept"      = topology locked, cross-House Gallery rules still open (OQ-016)
 
-version = "3.1"
+version = "3.2"
 
 [[mode]]
 id = "shadow_duel"
@@ -18,7 +18,11 @@ chairs = 8
 backing_per_player = 3
 vault_chairs = 2
 minister_chairs = [1, 2, 3, 4, 5, 6, 7, 8]
-notes = "v3 fix claimed 55.0% first-player win rate; the archived verifier actually outputs 70.1% (v2 was 66.8%). See research/audits."
+turn_order = [0, 1, 1, 0, 0, 1]
+p1_vault_peek = true
+fortify_locks = true
+tiebreak = "speaker_succession_cascade"
+notes = "v3.2 symmetry patch (DL-0010): Snake ABBA-AB turn order, P1 Vault Peek komi, Fortify Locks, Speaker Succession Cascade. Verified 49.95%-51.25% P0 across 20,000 games/policy in src/quorum/shadow_duel.py; human booth test pending."
 
 [[mode]]
 id = "double_life"
@@ -43,7 +47,7 @@ status = "flagship"
 runtime_minutes = [35, 60]
 chairs = "one_per_player"     # Chairs 1..N
 snap_purge = false
-notes = "Intended flagship. 5/5 blind agents said 'run it back', but agent evidence does not establish human fun. Zero human playtests so far."
+notes = "Intended flagship. v3.1 blind rematch (seed 503103): 5/5 praised core voting/Seal/R2-tiebreak engine, 5/5 requested 5p Red Deck and Chair dead-zone fixes (OQ-023..025). Zero human playtests so far."
 
 [[mode]]
 id = "full_council"
@@ -68,4 +72,4 @@ houses = 2
 house_size = 10
 merge_at_survivors = 8
 shared_parliament_from_day = 1
-notes = "Two 10-seat Houses, 1 round = 1 day, merge into one 8-seat House around Day 6. 11-player handling undefined (OQ-016)."
+notes = "Locked topology (DL-0009): Two 10-seat Houses, 1 round = 1 day, shared Parliament from Day 1, merging into one 8-seat Supreme House on Day 6 (12 days total). Simulated in src/quorum/republic.py; cross-House Gallery powers & 11p/21+ details remain open (OQ-016, OQ-022)."

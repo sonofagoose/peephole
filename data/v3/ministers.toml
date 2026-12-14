@@ -1,4 +1,4 @@
-# QUORUM v3.1 — Minister Chairs (SOURCE OF TRUTH for Minister data)
+# QUORUM v3.2 — Minister Chairs (SOURCE OF TRUTH for Minister data)
 #
 # Pillar: every power is TRADE-ONLY: once per round, targeting or granted to a
 # DIFFERENT Chair, never yourself. (Exception by design: Dispatch 05 SHADOW BROKER.)
@@ -7,7 +7,7 @@
 #         "provisional" = carried forward from an older version, not re-reviewed for v3
 # Edit here first, then update design/rules/quorum-v3.md (see design/workflows/rules-change.md).
 
-version = "3.1"
+version = "3.2"
 
 [[minister]]
 chair = 1

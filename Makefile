@@ -10,11 +10,11 @@ help:
 	@printf '%s\n' \
 	  'make validate                         Load and structurally validate data/v3' \
 	  'make cards [PLAYERS=5]                Generate a player-count card sheet' \
-	  'make deal ARGS="--players 5 --seed 42 [--player 2]" Create a reproducible deal or handout' \
+	  'make deal ARGS="--players 5 --seed 42 [--player 2]" Create a reproducible deal (2-20+p)' \
 	  'make legacy                           Run the archived v2 and v3 scripts' \
 	  'make test                             Run the standard-library unit tests' \
-	  'make verify                           Exhaustively check core Council rule invariants' \
-	  'make simulate [PLAYERS=5 ARGS="--games 1000 --seed 42 --policy archetype_mix"] Simulate v3 Council'
+	  'make verify                           Exhaustively check fractal rule invariants' \
+	  'make simulate [PLAYERS=5 ARGS="--games 1000 --seed 42"] Simulate any mode (2-20+p)'
 
 validate:
 	$(PYTHON) -m quorum validate

@@ -5,6 +5,12 @@ This file records project setup and rules changes. Rules changes cite a decision
 Bump the minor version (3.1, 3.2…) for any rules change that affects play; bump
 `version` in `data/v3/*.toml` to match.
 
+## v3.2: Designer locks, balanced 2p symmetry, and full 2–20+ fractal engine (2026-12-13, DL-0008..DL-0010)
+- **Designer locks (`DL-0008`, `DL-0009`):** Locked QUORUM as standalone pure political game theory with Protocol 0 strictly optional (closing `OQ-014`, `OQ-019`), and locked 20p Republic to Two 10-Seat Houses merging at 8 survivors over 12 days.
+- **Shadow Duel symmetry solved (`DL-0010`):** Added Snake `ABBA-AB` turn order `[0, 1, 1, 0, 0, 1]`, P1 Opening Vault Peek komi, Fortify Locks on own Dead Chairs, and Speaker Succession Cascade tiebreak — verified `49.95%–51.25%` P0 across 20,000 games/policy in `src/quorum/shadow_duel.py`.
+- **Full 2–20+ fractal engine & CLI:** Built `src/quorum/shadow_duel.py` (2p), `src/quorum/double_life.py` (3–4p with truthful Succession/fallback tracking and Clean-Seal tiebreak comparison), `src/quorum/republic.py` (11–30+p parallel-House kernel), upgraded `src/quorum/gameplay.py` (reshuffle guard, multi-round pacts activating `executive_privilege`, consistent First Victim Finale vote, configurable jury styles, and bounded unique-card Black File exposure metric), expanded `make verify` & `make deal` (2–20+p), and added workspace skills in `.agents/skills/`.
+- **Blind v3.1 rematches (`agent` evidence):** Ran complete unscripted blind multi-agent rematches at 3p Double Life (`seed 303101`) and 5p Council Game 3 (`seed 503103`) with full verbatim transcripts. Logged critical newly verified failures (`OQ-023..027` + live reproduction of `OQ-005`) without prematurely mutating base rules before designer review.
+
 ## Repository bootstrap (2026-12-13, DL-0005)
 
 - Archived the six supplied source documents and scripts with import checksums.

@@ -63,3 +63,21 @@ Rules changes must cite a DL entry in [`changelog.md`](changelog.md).
 - **Consequences:** The election loop remains live, and each skipped or blocked
   effect is recorded in the trace. This is a narrow v3.1 rules clarification.
 - **Links:** [Working Rules §7.2](rules/quorum-v3.md), [Changelog](changelog.md).
+
+### DL-0008 · 2026-12-13 · Lock QUORUM as standalone pure political game theory; Protocol 0 optional only
+- **Context:** Blind multi-agent Games 1–2 (and Game 3) showed the political loop stands without any Mole fiction; players ignored the Mole after Round 1 in Game 1 and rated Game 2 higher without it. Designer made an explicit call.
+- **Decision:** The game's title is standalone **QUORUM** (closes `OQ-019`). **Protocol 0** remains strictly an optional First-Night envelope, never a core mechanic or marketing crutch (closes `OQ-014`).
+- **Consequences:** All core rules, card sheets, and blind/human playtests assume pure open politics by default.
+- **Links:** [Working Rules §9.1](rules/quorum-v3.md), [Open Questions](open-questions.md).
+
+### DL-0009 · 2026-12-13 · Lock 20-player format to Two 10-Seat Houses merging at 8 over 12 days
+- **Context:** Time scales with headcount; the v1 80-minute synced-gong 20p format was dropped in v2, and a single 20-seat House takes 18 days with Cut #1 waiting 9–10 days for The Flip. Designer made an explicit topology call.
+- **Decision:** The 20-player format is **Two 10-Seat Houses** running in parallel (1 round = 1 real day), sharing a joint Parliament from Day 1, and merging into an **8-seat Supreme House** on Day 6 (12 days total). No gong, no speedrun.
+- **Consequences:** Implemented as a real parallel-kernel engine in `src/quorum/republic.py` (generalizing cleanly across 11–30+ players). Cross-House Gallery powers and 11p/21+ details remain tracked in `OQ-016` and `OQ-022`.
+- **Links:** [Working Rules §8.4](rules/quorum-v3.md), [Fractal Roadmap](fractal-roadmap.md).
+
+### DL-0010 · 2026-12-13 · Balance 2-player Shadow Duel symmetry via Snake ABBA-AB, P1 Vault Peek, Fortify Locks, and Speaker Cascade
+- **Context:** The archived v3 verifier reported 55.0% P0 win rate in prose but actually output **70.1%** (v2 was 66.8%) because Fortify wasn't implemented, `d not in backing[p]` blocked re-swinging own stolen chairs, and `seals[0] >= seals[1]` handed 11% unswung-Vault ties to P0. Designer required iterating in Python until smart-vs-smart lands cleanly between 47% and 53% across 20,000 games.
+- **Decision:** Adopt four clean tabletop rules for Shadow Duel (`data/v3/modes.toml`, `src/quorum/shadow_duel.py`): (1) **Snake ABBA-AB** active order `[0, 1, 1, 0, 0, 1]`; (2) **P1 Opening Vault Peek** (komi: P1 secretly inspects 1 of 2 Vault cards at setup); (3) **Fortify Locks** (winning a bid on your own unswung Dead Chair flips its Backing card face-up to lock it permanently); (4) **Speaker Succession Cascade** tiebreak (Cut #1 → Cut #2 → ... → Clean Seals).
+- **Consequences:** Verified across **20,000 games per matchup** (`seed=20261213`, `sim` evidence): `SMART vs SMART = 51.25%`, `AGGRESSIVE vs AGGRESSIVE = 49.95%`, `CONSERVATIVE vs CONSERVATIVE = 50.78%`, `BLUFF vs BLUFF = 50.96%`, `SMART vs RANDOM = 95.84%`, `RANDOM vs SMART = 4.09%`, Coup rate `2.5%`, deep fallback `0`. Mode stays `experimental` until human booth playtests validate feel.
+- **Links:** [Working Rules §8.5](rules/quorum-v3.md), [Rematch & Fractal Verification Report](../research/audits/2026-12-13-v3-rematch-and-fractal-verification.md).
