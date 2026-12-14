@@ -1,16 +1,19 @@
-# QUORUM v3.2 — Classified Dispatch Deck (SOURCE OF TRUTH for Dispatch data)
+# QUORUM v3.3 — Classified Dispatch Deck (SOURCE OF TRUTH for Dispatch data)
 #
 # Every card is DUAL-MODE: a GOLD side (Phase 1) and a RED side (Phase 2 / Finale).
 # The Investigator draws 2, plays 1 (the side matching the current board), burns 1
 # face-down into The Black File.
 #
-# selfish = true  -> one of the 6 "Selfish Temptation" cards that reward greedy play
-#                    and give the Investigator a reason to LIE about what they burned.
+# selfish = true  -> one of the 6 "Selfish Temptation" cards (★). Playing a ★ card
+#                    slides its burned partner into the SEALED Cover-Up slot (DL-0013):
+#                    Parliament cannot read it unless exposed by #2 Spymaster, 08 Open
+#                    Gallery, 15 Audit the Vault, #5 Prosecutor's 2-target fallback, or
+#                    a Broken Receipt (otherwise revealed post-Finale).
 # kind    = "decree" (stays on the Precedent Rail until repealed) | "shock" (resolve, discard)
 # min_players: card only enters the deck at this headcount or higher.
 # status: "canonical" | "provisional" (see ministers.toml)
 
-version = "3.2"
+version = "3.3"
 
 [[dispatch]]
 id = 1
@@ -19,7 +22,7 @@ name = "Executive Privilege"
 selfish = true
 status = "canonical"
 gold = { kind = "shock", text = "Immediately reclaim 1 of your own Clean Seals held by anyone, cancelling that promise with NO Perjury." }
-red = { kind = "shock", text = "Erase 1 Broken Receipt pinned to you right now." }
+red = { kind = "shock", text = "Erase 1 Broken Receipt pinned to you right now — OR if you have none, steal 1 Clean Seal from any Living rival." }
 
 [[dispatch]]
 id = 2
@@ -47,8 +50,8 @@ name = "Coronation"
 selfish = true
 status = "canonical"
 gold = { kind = "decree", text = "Waive your Phase-1 Knife cap: you may run for the Knife a second time." }
-red = { kind = "shock", text = "Even if you cut an ally's enemy, you may swap who breaks a 1-1 Phase-2 tie next round." }
-notes = "RED text is unclear as written (OQ-008)."
+red = { kind = "shock", text = "Royal Prerogative: waive no-back-to-back for the next Phase-2 election (if any), AND if you reach the Finale you get a +30s solo closing rebuttal after Q&A." }
+notes = "v3.3 (DL-0012): replaces dead/unclear Phase-2 tie-swap text (OQ-008, OQ-023) with live Final-Cut and multi-round teeth."
 
 [[dispatch]]
 id = 5
@@ -57,8 +60,8 @@ name = "Shadow Broker"
 selfish = true
 status = "canonical"
 gold = { kind = "shock", text = "Steal and immediately use 1 Living Chair's unused Trade-Only Power (even on yourself!)." }
-red = { kind = "shock", text = "Cancel 1 Parliament member's non-Finale Red Parliament vote next round." }
-notes = "Deliberate exception to the Trade-Only pillar (OQ-018)."
+red = { kind = "shock", text = "Black Market: if 4+ Living remain, cancel 1 Parliament member's next Red Parliament vote. On the Final Cut (3 Living -> 2), instead privately read the entire Black File (including Sealed Cover-Ups) and shred 1 card from it permanently." }
+notes = "Deliberate exception to the Trade-Only pillar (OQ-018). v3.3 (DL-0012): Final-Cut Black File shred eliminates 3p/5p dead text (OQ-023)."
 
 [[dispatch]]
 id = 6
@@ -67,7 +70,8 @@ name = "Clemency"
 selfish = true
 status = "canonical"
 gold = { kind = "decree", text = "No Perjury Trials may be called at Gavel Call while active." }
-red = { kind = "shock", text = "Waive Empty Suit (-1) for BOTH Finalists in the Finale." }
+red = { kind = "shock", text = "Clean Slate: waive Empty Suit (-1) and Broken Receipt (-1) penalties for YOURSELF in the Finale (or if 4+ Living remain, block all Perjury Trials this round)." }
+notes = "v3.3 (DL-0012): made genuinely selfish so backstabbing Investigators have an escape hatch."
 
 [[dispatch]]
 id = 7
@@ -103,7 +107,7 @@ name = "Gag Order"
 selfish = false
 status = "canonical"
 gold = { kind = "decree", text = "No Whispers: all Court talk aloud at the table." }
-red = { kind = "decree", text = "Public Audiences: no private corner Audiences; all Phase-2 pleas happen in front of everyone." }
+red = { kind = "decree", text = "Public Floor: no private Audiences in remaining Phase-2 rounds — AND in the Finale, skip solo opening speeches (go straight to 3:00 Parliament Q&A)." }
 
 [[dispatch]]
 id = 11
@@ -156,11 +160,11 @@ slug = "no_confidence"
 name = "No Confidence"
 selfish = false
 status = "canonical"
-gold = { kind = "shock", text = "Repeal ALL active Decrees on the Rail." }
+gold = { kind = "shock", text = "Repeal ALL active Decrees on the Rail. If the Rail is empty, instead pass the First-Call Token to any Living player and force a Compulsory Slate next round." }
 red = { kind = "shock", text = "Forced Redo: Parliament immediately takes a new 60s collective floor Q&A before the Final Cut." }
 
 # ---------------------------------------------------------------------------
-# 8-10 player additions. GOLD side carried from v1/v2; RED side never designed (OQ-006).
+# 8-10 player additions. RED side defined in v3.3 (DL-0012 / OQ-006).
 # ---------------------------------------------------------------------------
 
 [[dispatch]]
@@ -171,7 +175,7 @@ selfish = false
 status = "provisional"
 min_players = 8
 gold = { kind = "shock", text = "Emergency Double Cut! Immediately after this round's Cut, run a 90-second Compulsory Election (all Knife-eligible Living are candidates; #1 Knife, #2 Shield). The new Investigator cuts within 2 minutes." }
-red = { kind = "shock", text = "TBD (OQ-006)." }
+red = { kind = "shock", text = "Emergency Tribunal: if 4+ Living remain, run a 60s emergency Red Parliament ballot right after this Cut (no Audiences; excludes this Investigator) for a 2nd Red Cut. On the Final Cut (3 Living -> 2), instead halve Finale Q&A to 90s." }
 
 [[dispatch]]
 id = 18
@@ -181,4 +185,4 @@ selfish = false
 status = "provisional"
 min_players = 8
 gold = { kind = "shock", text = "Emergency Double Cut! Same as Snap Purge I." }
-red = { kind = "shock", text = "TBD (OQ-006)." }
+red = { kind = "shock", text = "Emergency Tribunal: same as Snap Purge I." }

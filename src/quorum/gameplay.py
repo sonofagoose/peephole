@@ -155,9 +155,12 @@ class RandomCouncilGame:
         self.rng.shuffle(self.deck)
         self.discard: list[int] = []
         self.black_file: list[int] = []
+        self.sealed_black_file: list[int] = []
         self.public_black_file: set[int] = set()
         self.peeked_black_file: set[int] = set()
         self.last_peeked_top2: set[int] = set()
+        self.last_burned_card: int | None = None
+        self.last_burn_was_cover_up = False
         self.rail: list[ActiveDecree] = []
         self.pacts: list[Pact] = []
         self.receipts: list[Receipt] = []
@@ -165,13 +168,21 @@ class RandomCouncilGame:
         self.whip_votes_next: dict[int, int] = {}
         self.pardons_next_round: dict[int, int] = {}
         self.phase2_veto_next: set[int] = set()
+        self.coronation_p2_waiver: set[int] = set()
+        self.clemency_protected_chairs: set[int] = set()
         self.cancel_parliament_vote_next = False
         self.tie_breaker_override: int | None = None
         self.finale_tie_favor: int | None = None
         self.waive_empty_suit = False
         self.open_finale_votes = False
         self.public_audiences = False
+        self.skip_finale_speeches = False
+        self.finale_qa_halved = False
         self.silent_court = False
+        self.block_seal_this_court = False
+        self.perjury_blocked_this_round = False
+        self.forced_compulsory_slate_next = False
+        self.next_first_call_override: int | None = None
         self.decrees_suspended_this_round: set[int] = set()
         self.prosecutor_targets: set[int] = set()
         self.prosecutor_lock_owner: int | None = None
@@ -181,6 +192,7 @@ class RandomCouncilGame:
         self.events: list[dict[str, Any]] = []
         self.counts: Counter[str] = Counter()
         self.snap_pending = False
+        self.snap_red_pending = False
         self.last_investigator: int | None = None
         self.finale_result = None
 
@@ -279,6 +291,8 @@ class RandomCouncilGame:
             self.phase2_veto_next.add(receipt.betrayer)
         elif option == "reveal" and self.last_draw is not None:
             self.public_black_file.update(self.last_draw)
+            if self.last_burn_was_cover_up and self.last_burned_card in self.last_draw:
+                self._event("cover_up_exposed", source="broken_receipt", card_id=self.last_burned_card)
             self._event("receipt_revealed_draw", cards=list(self.last_draw))
 
     def _score_dispatch(self, investigator: int, card: Dispatch, phase: int) -> float:
@@ -319,12 +333,19 @@ class RandomCouncilGame:
             s1 = self._score_dispatch(investigator, first, phase)
             s2 = self._score_dispatch(investigator, second, phase)
             played, burned = (first, second) if s1 >= s2 else (second, first)
-        self.black_file.append(burned.id)
+        cover_up_enabled = bool(self.ruleset.params.get("court", {}).get("selfish_cover_up_sealed_burn", False))
+        self.last_burned_card = burned.id
+        self.last_burn_was_cover_up = cover_up_enabled and played.selfish
+        if self.last_burn_was_cover_up:
+            self.sealed_black_file.append(burned.id)
+            self._event("cover_up_burned", card=self._card(burned.id).slug, card_id=burned.id, played=played.slug)
+        else:
+            self.black_file.append(burned.id)
         if burned.id in self.last_peeked_top2:
             self.peeked_black_file.add(burned.id)
         self.last_peeked_top2.clear()
         self.discard.append(played.id)
-        self._event("dispatch_burned", card=self._card(burned.id).slug, card_id=burned.id)
+        self._event("dispatch_burned", card=self._card(burned.id).slug, card_id=burned.id, sealed=self.last_burn_was_cover_up)
 
         # A receipt can expose both cards after the Investigator draws them.
         if any(r.betrayer == investigator and not r.burned and self.rng.random() < 0.20 for r in self.receipts):
@@ -340,6 +361,8 @@ class RandomCouncilGame:
                 self.rail.remove(removed)
                 self._event("decree_repealed_for_rail_cap", card=self._card(removed.card_id).slug)
         self._apply_card_effect(investigator, played, phase)
+        # v3.3 (DL-0013): Spymaster audits post-draw during The Court (even cracking ★ Cover-Up burns!)
+        self._maybe_spymaster_post_draw(investigator)
 
     def _apply_card_effect(self, investigator: int, card: Dispatch, phase: int) -> None:
         slug = card.slug
@@ -355,6 +378,13 @@ class RandomCouncilGame:
                 if available:
                     available[0].burned = True
                     self._event("receipt_erased", betrayer=investigator, receipt=available[0].id)
+                else:
+                    rivals = [c for c in self.living if c != investigator and self.players[c].clean_seals > 0]
+                    if rivals:
+                        victim = self.rng.choice(rivals)
+                        self.players[victim].clean_seals -= 1
+                        self.players[investigator].clean_seals += 1
+                        self._event("executive_privilege_seal_stolen", investigator=investigator, target=victim)
         elif slug == "immunity_pardon":
             if phase == 1:
                 if self._has_decree("immunity_pardon", phase=1):
@@ -387,7 +417,8 @@ class RandomCouncilGame:
             if phase == 1:
                 self.players[investigator].bonus_knife_uses += 1
             else:
-                self.tie_breaker_override = self.rng.choice(self.dead) if self.dead else None
+                self.coronation_p2_waiver.add(investigator)
+                self._event("coronation_royal_prerogative", investigator=investigator)
         elif slug == "shadow_broker":
             if phase == 1:
                 possible = [
@@ -402,10 +433,25 @@ class RandomCouncilGame:
                     self.players[owner].used_power_round = True
                     self._use_minister_power(owner, phase, broker_actor=investigator)
             else:
-                self.cancel_parliament_vote_next = True
+                if len(self.living) <= 3:
+                    all_burns = self.black_file + self.sealed_black_file
+                    if all_burns:
+                        shred = self.rng.choice(all_burns)
+                        if shred in self.sealed_black_file:
+                            self.sealed_black_file.remove(shred)
+                        elif shred in self.black_file:
+                            self.black_file.remove(shred)
+                        self._event("black_file_card_shredded", investigator=investigator, card_id=shred)
+                else:
+                    self.cancel_parliament_vote_next = True
         elif slug == "clemency":
             if phase == 2:
-                self.waive_empty_suit = True
+                if len(self.living) <= 3:
+                    self.clemency_protected_chairs.add(investigator)
+                    self._event("clemency_self_clean_slate", investigator=investigator)
+                else:
+                    self.perjury_blocked_this_round = True
+                    self._event("clemency_perjury_blocked_round", investigator=investigator)
         elif slug == "iron_shield" and phase == 2:
             self.finale_tie_favor = self.rng.choice(sorted(self.living))
             self._event("finale_tiebreak_priority_granted", investigator=investigator, finalist=self.finale_tie_favor)
@@ -419,18 +465,25 @@ class RandomCouncilGame:
                 self._event("whispers_disabled")
             else:
                 self.public_audiences = True
-                self._event("audiences_public")
+                self.skip_finale_speeches = True
+                self._event("audiences_public", skip_finale_speeches=True)
         elif slug == "silent_knife":
             self.silent_court = True
             self._event("silent_court_cut")
         elif slug == "open_gallery":
-            if phase == 1 and self.black_file:
-                card_id = self.black_file[-1] if self.phase1_round == 1 else self.rng.choice(self.black_file)
+            all_burns = self.black_file + self.sealed_black_file
+            if phase == 1 and all_burns:
+                card_id = self.last_burned_card if (self.phase1_round == 1 and self.last_burned_card in all_burns) else self.rng.choice(all_burns)
                 self.public_black_file.add(card_id)
+                if card_id in self.sealed_black_file:
+                    self._event("cover_up_exposed", source="open_gallery", card_id=card_id)
                 self._event("black_file_card_revealed", card_id=card_id)
             elif phase == 2:
-                self.public_black_file.update(self.black_file)
-                self._event("black_file_revealed", cards=list(self.black_file))
+                for cid in self.sealed_black_file:
+                    if cid not in self.public_black_file:
+                        self._event("cover_up_exposed", source="open_gallery", card_id=cid)
+                self.public_black_file.update(all_burns)
+                self._event("black_file_revealed", cards=list(all_burns))
         elif slug == "austerity" and phase == 2:
             for chair in self.living:
                 if self.players[chair].clean_seals:
@@ -443,22 +496,41 @@ class RandomCouncilGame:
         elif slug == "whistleblower":
             self._event("seal_holdings_revealed")
         elif slug == "audit_the_vault":
-            if phase == 1 and self.black_file:
-                card_id = self.rng.choice(self.black_file)
+            all_burns = self.black_file + self.sealed_black_file
+            if phase == 1 and all_burns:
+                card_id = self.rng.choice(all_burns)
                 self.public_black_file.add(card_id)
+                if card_id in self.sealed_black_file:
+                    self._event("cover_up_exposed", source="audit_the_vault", card_id=card_id)
                 self._event("black_file_card_read", reader=self.speaker, card_id=card_id)
             elif phase == 2:
-                self.public_black_file.update(self.black_file)
-                self._event("black_file_read", reader=self.speaker, cards=list(self.black_file))
+                for cid in self.sealed_black_file:
+                    if cid not in self.public_black_file:
+                        self._event("cover_up_exposed", source="audit_the_vault", card_id=cid)
+                self.public_black_file.update(all_burns)
+                self._event("black_file_read", reader=self.speaker, cards=list(all_burns))
         elif slug == "no_confidence" and phase == 1:
-            self.rail.clear()
-            self._event("all_decrees_repealed")
+            if self.rail:
+                self.rail.clear()
+                self._event("all_decrees_repealed")
+            else:
+                self.forced_compulsory_slate_next = True
+                self.next_first_call_override = self.rng.choice(sorted(self.living))
+                self._event("no_confidence_empty_rail_compulsory_slate", next_first_call=self.next_first_call_override)
         elif slug == "no_confidence" and phase == 2:
             self._event("forced_collective_qa")
         elif slug in {"snap_purge_1", "snap_purge_2"} and phase == 1:
             if self.players_count >= 8:
                 self.snap_pending = True
+        elif slug in {"snap_purge_1", "snap_purge_2"} and phase == 2:
+            if len(self.living) >= 4:
+                self.snap_red_pending = True
+                self._event("snap_purge_red_tribunal_scheduled", investigator=investigator)
+            else:
+                self.finale_qa_halved = True
+                self._event("snap_purge_red_halved_qa", investigator=investigator)
         elif "TBD" in card.side(phase).text.upper():
+            self._event("dead_dispatch_plays", card=slug, side=phase)
             self._event("unresolved_card_side_noop", card=slug, side=phase)
 
     def _begin_round(self, phase: int) -> None:
@@ -472,6 +544,10 @@ class RandomCouncilGame:
         self.prosecutor_lock_owner = None
         self.envoy_favors = None
         self.silent_court = False
+        self.block_seal_this_court = False
+        self.perjury_blocked_this_round = False
+        self.last_burned_card = None
+        self.last_burn_was_cover_up = False
         for player in self.players.values():
             player.used_power_round = False
         self._event("round_started", living=len(self.living), dead=len(self.dead))
@@ -526,10 +602,21 @@ class RandomCouncilGame:
                 continue
             beneficiaries = sorted(set(candidates) - {owner})
             if not beneficiaries:
+                other_living = sorted(self.living - {owner})
+                if other_living:
+                    beneficiary = self.rng.choice(other_living)
+                    self.next_first_call_override = beneficiary
+                    self._event("envoy_first_call_granted", envoy=owner, beneficiary=beneficiary)
+                    self._event("minister_used_envoy", owner=owner)
                 continue
             beneficiary = self.rng.choice(beneficiaries)
-            self.envoy_favors = beneficiary
-            self._event("envoy_shield_tiebreak", envoy=owner, beneficiary=beneficiary, favored=self.envoy_favors)
+            if self.rng.random() < 0.45:
+                self.next_first_call_override = beneficiary
+                self._event("envoy_first_call_granted", envoy=owner, beneficiary=beneficiary)
+            else:
+                self.envoy_favors = beneficiary
+                self._event("envoy_shield_tiebreak", envoy=owner, beneficiary=beneficiary, favored=self.envoy_favors)
+            self._event("minister_used_envoy", owner=owner)
         return candidates
 
     def _choose_slate(self, eligible: set[int], *, forced: bool = False) -> list[int]:
@@ -594,6 +681,7 @@ class RandomCouncilGame:
         leaders = [c for c in candidates if tally[c] == max(tally.values())]
         cup: list[int] = []
         first_victim_slip = None
+        first_victim_live_pick = None
         runoff_winner = None
         round1 = self.phase1_round == 1 and not self.dead
         if len(leaders) > 1:
@@ -616,14 +704,15 @@ class RandomCouncilGame:
                 if self.first_victim is not None:
                     first_victim_slip = cup[self.dead.index(self.first_victim)]
                     if first_victim_slip not in c_leaders:
-                        first_victim_slip = self._preferred_vote(self.first_victim, c_leaders)
-                        self._event("first_victim_live_tiebreak_pick", tied=c_leaders, pick=first_victim_slip)
+                        first_victim_live_pick = self._preferred_vote(self.first_victim, c_leaders)
+                        self._event("first_victim_live_tiebreak_pick", tied=c_leaders, pick=first_victim_live_pick)
         return resolve_phase1_ballot(
             candidates,
             votes,
             self_vote_allowed=self.ruleset.param("ballot.phase1_self_vote_allowed"),
             tiebreak_cup=cup,
             first_victim_slip=first_victim_slip,
+            first_victim_live_pick=first_victim_live_pick,
             round1=round1,
             runoff_winner=runoff_winner,
             austerity=self._has_decree("austerity"),
@@ -646,25 +735,40 @@ class RandomCouncilGame:
         beneficiary = self.rng.choice(possible_beneficiaries)
         slug = player.minister_slug
         if slug == "whip":
-            self.whip_votes_next[beneficiary] = self.whip_votes_next.get(beneficiary, 0) + 1
+            if phase == 1:
+                self.whip_votes_next[beneficiary] = self.whip_votes_next.get(beneficiary, 0) + 1
+            else:
+                self._event("whip_phase2_audience_extended", owner=owner, beneficiary=beneficiary)
         elif slug == "spymaster":
             if player.used_power_game:
                 return
             player.used_power_game = True
-            peek = list(reversed(self.deck[-2:])) if len(self.deck) >= 2 else list(reversed(self.deck))
-            self.last_peeked_top2.update(peek)
-            self._event("spymaster_peek", owner=owner, beneficiary=beneficiary, cards=peek)
+            if self.last_burned_card is not None:
+                self.peeked_black_file.add(self.last_burned_card)
+                if self.last_burn_was_cover_up:
+                    self._event("cover_up_exposed", source="spymaster", owner=owner, beneficiary=beneficiary, card_id=self.last_burned_card)
+                self._event("spymaster_peek", owner=owner, beneficiary=beneficiary, cards=[self.last_burned_card])
+            else:
+                peek = list(reversed(self.deck[-2:])) if len(self.deck) >= 2 else list(reversed(self.deck))
+                self.last_peeked_top2.update(peek)
+                self._event("spymaster_peek", owner=owner, beneficiary=beneficiary, cards=peek)
         elif slug == "censor":
             active = [d for d in self.rail]
-            if active and self.rng.random() < 0.5:
+            if active and self.rng.random() < 0.40:
                 suspended = self.rng.choice(active)
                 self.decrees_suspended_this_round.add(suspended.card_id)
                 self._event("decree_suspended", owner=owner, beneficiary=beneficiary, card=self._card(suspended.card_id).slug)
+            elif self.rng.random() < 0.55:
+                self.block_seal_this_court = True
+                self._event("censor_seal_blocked", owner=owner, beneficiary=beneficiary)
             else:
                 self._event("player_muted", owner=owner, beneficiary=beneficiary)
         elif slug == "envoy":
-            self.envoy_favors = beneficiary
-            self._event("envoy_favor_set", owner=owner, beneficiary=beneficiary)
+            if phase == 1:
+                self.next_first_call_override = beneficiary
+                self._event("envoy_first_call_granted", envoy=owner, beneficiary=beneficiary)
+            else:
+                self._event("envoy_last_audience_granted", envoy=owner, beneficiary=beneficiary)
         elif slug == "prosecutor":
             if broker_actor is not None:
                 beneficiary = broker_actor
@@ -686,29 +790,31 @@ class RandomCouncilGame:
         elif slug == "steward":
             self._event("provisional_steward_power_unmodeled", owner=owner, beneficiary=beneficiary)
         player.used_power_round = True
+        self._event(f"minister_used_{slug}", owner=owner, actor=actor, beneficiary=beneficiary)
         self._event("minister_power_used", owner=owner, actor=actor, minister=slug, beneficiary=beneficiary)
 
     def _maybe_use_powers(self, phase: int) -> None:
         for owner in sorted(self.living):
-            if self.players[owner].used_power_round or self.rng.random() >= 0.12:
+            if self.players[owner].used_power_round or self.rng.random() >= 0.16:
                 continue
-            # The Spymaster's power is specifically a pre-draw peek.
-            if self.players[owner].minister_slug == "spymaster":
+            slug = self.players[owner].minister_slug
+            if slug == "spymaster":
                 continue
-            if self.players[owner].minister_slug == "envoy":
+            if slug == "envoy" and phase == 1:
                 continue
-            if self.players[owner].minister_slug == "whip" and phase == 2:
-                continue
-            if self.players[owner].minister_slug == "prosecutor":
+            if slug == "prosecutor":
                 continue
             self._use_minister_power(owner, phase)
 
-    def _maybe_spymaster_pre_draw(self) -> None:
+    def _maybe_spymaster_post_draw(self, investigator: int) -> None:
         for owner in sorted(self.living):
             player = self.players[owner]
             if player.minister_slug != "spymaster" or player.used_power_round or player.used_power_game:
                 continue
-            if self.rng.random() >= 0.12:
+            if self.last_burned_card is None:
+                continue
+            prob = 0.45 if self.last_burn_was_cover_up else 0.22
+            if self.rng.random() >= prob:
                 continue
             beneficiaries = sorted(self.living - {owner})
             if not beneficiaries:
@@ -716,12 +822,16 @@ class RandomCouncilGame:
             beneficiary = self.rng.choice(beneficiaries)
             player.used_power_round = True
             player.used_power_game = True
-            peek = list(reversed(self.deck[-2:])) if len(self.deck) >= 2 else list(reversed(self.deck))
-            self.last_peeked_top2.update(peek)
-            self._event("spymaster_peek", owner=owner, beneficiary=beneficiary, cards=peek)
+            self.peeked_black_file.add(self.last_burned_card)
+            if self.last_burn_was_cover_up:
+                self._event("cover_up_exposed", source="spymaster", owner=owner, beneficiary=beneficiary, card_id=self.last_burned_card)
+            self._event("spymaster_peek", owner=owner, beneficiary=beneficiary, cards=[self.last_burned_card])
+            self._event("minister_used_spymaster", owner=owner, actor=owner, beneficiary=beneficiary)
             self._event("minister_power_used", owner=owner, actor=owner, minister="spymaster", beneficiary=beneficiary)
 
     def _maybe_make_pact(self, investigator: int, phase: int) -> None:
+        if self.block_seal_this_court:
+            return
         # Negotiation remains live in the Red Court; promises are made less
         # often there because fewer future Cuts remain before the Finale.
         phase_scale = 1.0 if phase == 1 else 0.55
@@ -767,7 +877,7 @@ class RandomCouncilGame:
                 if expired:
                     self._return_pact(pact)
                 continue
-            if self._has_decree("clemency"):
+            if self._has_decree("clemency") or self.perjury_blocked_this_round:
                 self._return_pact(pact)
                 continue
             holder = self.players[pact.holder]
@@ -865,24 +975,42 @@ class RandomCouncilGame:
             if self.players[c].minister_slug == "prosecutor" and not self.players[c].used_power_round
         ]
         prosecutor = self.prosecutor_lock_owner
-        if prosecutor is None and prosecutors and len(targets) >= 2 and self.rng.random() < 0.12:
+        if prosecutor is None and prosecutors and len(targets) >= 2 and self.rng.random() < 0.22:
             eligible_prosecutors = [chair for chair in prosecutors if chair != investigator]
             if eligible_prosecutors:
                 prosecutor = self.rng.choice(eligible_prosecutors)
         if prosecutor is not None:
             self.prosecutor_lock_owner = None
-            if len(targets) >= 2:
+            if len(targets) > 2:
                 self.players[prosecutor].used_power_round = True
                 self.prosecutor_targets = set(self.rng.sample(targets, 2))
                 self._event(
                     "prosecutor_targets_named", owner=prosecutor,
                     beneficiary=investigator, targets=sorted(self.prosecutor_targets),
                 )
+                self._event("minister_used_prosecutor", owner=prosecutor, actor=prosecutor, beneficiary=investigator)
                 self._event(
                     "minister_power_used", owner=prosecutor, actor=prosecutor,
                     minister="prosecutor", beneficiary=investigator,
                 )
                 targets = sorted(self.prosecutor_targets)
+            elif len(targets) == 2:
+                # v3.3 (DL-0012): 2-target fallback — Investigator must reveal burned card OR lock final target at 60s left!
+                self.players[prosecutor].used_power_round = True
+                if self.last_burned_card is not None and self.rng.random() < 0.50:
+                    self.public_black_file.add(self.last_burned_card)
+                    if self.last_burn_was_cover_up:
+                        self._event("cover_up_exposed", source="prosecutor_fallback", owner=prosecutor, card_id=self.last_burned_card)
+                    self._event("prosecutor_forced_burn_reveal", owner=prosecutor, investigator=investigator, card_id=self.last_burned_card)
+                else:
+                    locked = self.rng.choice(targets)
+                    targets = [locked]
+                    self._event("prosecutor_forced_early_lock", owner=prosecutor, investigator=investigator, target=locked)
+                self._event("minister_used_prosecutor", owner=prosecutor, actor=prosecutor, beneficiary=investigator)
+                self._event(
+                    "minister_power_used", owner=prosecutor, actor=prosecutor,
+                    minister="prosecutor", beneficiary=investigator,
+                )
             else:
                 self._event("prosecutor_lock_unavailable", owner=prosecutor, investigator=investigator)
         if self.players[investigator].archetype in {"RANDOM", "PASSIVE_GOAT", "CHECKED_OUT"}:
@@ -949,7 +1077,9 @@ class RandomCouncilGame:
         eligible = self._eligible_phase1()
         if not eligible:
             raise RuntimeError("No Phase-1 Knife-eligible Living Chair")
-        candidates = self._choose_slate(eligible)
+        forced = self.forced_compulsory_slate_next
+        self.forced_compulsory_slate_next = False
+        candidates = self._choose_slate(eligible, forced=forced)
         candidates = self._envoy_preballot(candidates, eligible)
         votes = self._ballot_votes(candidates, phase1=True)
         result = self._resolve_phase1(candidates, votes)
@@ -968,7 +1098,6 @@ class RandomCouncilGame:
                 for vote in votes
             ]
         self._event("phase1_ballot", **ballot_event)
-        self._maybe_spymaster_pre_draw()
         self._play_or_repeal(investigator, 1)
         if not self.silent_court:
             self._maybe_use_powers(1)
@@ -976,7 +1105,11 @@ class RandomCouncilGame:
         self._cut(investigator, set(result.shields))
         self.previous_investigator = investigator
         self._forced_snap_purge()
-        self.first_call = self._pick_next_first_call(self.first_call)
+        if self.next_first_call_override in self.living:
+            self.first_call = self.next_first_call_override
+        else:
+            self.first_call = self._pick_next_first_call(self.first_call)
+        self.next_first_call_override = None
         self.board_red = should_flip(
             len(self.living), len(self.dead),
             dead_ge_living=self.ruleset.param("flip.dead_ge_living"),
@@ -1004,9 +1137,15 @@ class RandomCouncilGame:
                 self._event("phase2_knife_veto", betrayer=receipt.betrayer)
                 break
 
-    def _phase2_turn(self) -> None:
+    def _phase2_turn(self, *, emergency: bool = False) -> None:
         self._begin_round(2)
-        candidates = sorted(self.living - ({self.previous_investigator} if self.previous_investigator in self.living else set()))
+        excluded = (
+            {self.previous_investigator}
+            if self.previous_investigator in self.living and self.previous_investigator not in self.coronation_p2_waiver
+            else set()
+        )
+        self.coronation_p2_waiver.clear()
+        candidates = sorted(self.living - excluded)
         self._receipt_veto(candidates)
         if not candidates:
             raise RuntimeError("Phase 2 has no candidate after the previous-Investigator rule")
@@ -1068,14 +1207,18 @@ class RandomCouncilGame:
                 for voter, choice in zip(voters, votes)
             ]
         self._event("phase2_ballot", **ballot_event)
-        self._maybe_spymaster_pre_draw()
-        self._play_or_repeal(investigator, 2)
-        if not self.silent_court:
-            self._maybe_use_powers(2)
-            self._maybe_make_pact(investigator, 2)
+        if not emergency:
+            self._play_or_repeal(investigator, 2)
+            if not self.silent_court:
+                self._maybe_use_powers(2)
+                self._maybe_make_pact(investigator, 2)
         cut = self._cut(investigator)
         self.previous_investigator = investigator
-        self._event("phase2_cut_complete", target=cut)
+        self._event("phase2_cut_complete", target=cut, emergency=emergency)
+        if self.snap_red_pending:
+            self.snap_red_pending = False
+            if len(self.living) > 2:
+                self._phase2_turn(emergency=True)
 
     def _finale(self) -> dict[str, Any]:
         finalists = sorted(self.living)
@@ -1125,10 +1268,12 @@ class RandomCouncilGame:
             if chair == self.first_victim:
                 fv_actual_vote = choice
         receipts: Counter[int] = Counter(
-            r.betrayer for r in self.receipts if not r.burned and r.betrayer in finalists
+            r.betrayer for r in self.receipts
+            if not r.burned and r.betrayer in finalists and r.betrayer not in self.clemency_protected_chairs
         )
         empty = set() if self.waive_empty_suit else {
-            chair for chair in finalists if self.players[chair].empty_suit
+            chair for chair in finalists
+            if self.players[chair].empty_suit and chair not in self.clemency_protected_chairs
         }
         if self.finale_tie_favor in finalists:
             fv_pick = self.finale_tie_favor
@@ -1159,7 +1304,7 @@ class RandomCouncilGame:
                 for voter, choice in zip(self.dead, votes)
             ]
         self._event("finale", **finale_event)
-        unique_burns = set(self.black_file)
+        unique_burns = set(self.black_file) | set(self.sealed_black_file)
         unique_exposed = (self.public_black_file | self.peeked_black_file) & unique_burns
         return {
             "model": "policy_v3_council",

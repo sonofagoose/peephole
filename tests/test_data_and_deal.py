@@ -86,6 +86,21 @@ class RulesetTests(unittest.TestCase):
             SIMULATED_DISPATCH_SLUGS,
         )
 
+    def test_no_unresolved_tbd_or_unguarded_final_cut_dead_text(self) -> None:
+        for card in self.rules.dispatches:
+            for side_name, side in (("GOLD", card.gold), ("RED", card.red)):
+                self.assertNotIn("TBD", side.text.upper(), f"Dispatch {card.id} {side_name} still has TBD")
+            red_lower = card.red.text.lower()
+            if "next round" in red_lower or "next phase-2" in red_lower or "next red parliament" in red_lower:
+                has_final_cut_clause = any(
+                    marker in red_lower
+                    for marker in ("final cut", "finale", "if any", "3 living")
+                )
+                self.assertTrue(
+                    has_final_cut_clause,
+                    f"Dispatch {card.id} ({card.name}) RED references next round without a Final-Cut fallback: {card.red.text}",
+                )
+
 
 class DealTests(unittest.TestCase):
     def test_seed_reproduces_the_complete_packet(self) -> None:

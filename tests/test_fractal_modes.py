@@ -2,8 +2,9 @@ from __future__ import annotations
 
 import unittest
 
+from quorum.benchmark import run_benchmark
 from quorum.double_life import DoubleLifeGame, simulate_double_life, simulate_double_life_game
-from quorum.gameplay import RandomCouncilGame, simulate_council_game
+from quorum.gameplay import RandomCouncilGame, Receipt, simulate_council_game
 from quorum.republic import RepublicGame, partition_houses, simulate_republic, simulate_republic_game
 from quorum.shadow_duel import simulate_shadow_duel, simulate_shadow_duel_game
 from quorum.simulation import simulate_any_mode, simulate_council
@@ -43,18 +44,23 @@ class DoubleLifeTests(unittest.TestCase):
             self.assertGreaterEqual(a["unique_black_file_exposure_rate"], 0.0)
             self.assertLessEqual(a["unique_black_file_exposure_rate"], 1.0)
 
-    def test_succession_reduces_coups_and_honestly_tracks_residual_double_elims(self) -> None:
-        no_succ = simulate_double_life(3, games=600, seed=42, succession=False)
-        with_succ = simulate_double_life(3, games=600, seed=42, succession=True)
-        self.assertLess(with_succ["coup_rate"], no_succ["coup_rate"])
-        self.assertLess(with_succ["early_double_elim_rate"], no_succ["early_double_elim_rate"])
-        # Honest measurement: fallback matches residual double-elimination rather than hard-coding False
-        self.assertGreaterEqual(with_succ["early_double_elim_rate"], 0.0)
+    def test_succession_outranks_shield_eliminates_all_pre_flip_double_elims(self) -> None:
+        v32 = simulate_double_life(
+            3, games=500, seed=42, succession=True, succession_outranks_shield=False, forbid_all_owned_chairs=False
+        )
+        v33_3p = simulate_double_life(3, games=500, seed=42, succession=True)
+        v33_4p = simulate_double_life(4, games=500, seed=42, succession=True)
+        self.assertGreater(v32["early_double_elim_rate"], 0.0)
+        self.assertEqual(v33_3p["early_double_elim_rate"], 0.0)
+        self.assertEqual(v33_3p["succession_fallback_rate"], 0.0)
+        self.assertEqual(v33_4p["early_double_elim_rate"], 0.0)
+        self.assertEqual(v33_4p["succession_fallback_rate"], 0.0)
 
-    def test_clean_seals_tiebreak_reduces_first_victim_skew(self) -> None:
-        fv_tb = simulate_double_life(3, games=1000, seed=101, finale_tiebreak="first_victim")
-        seal_tb = simulate_double_life(3, games=1000, seed=101, finale_tiebreak="clean_seals_then_fv")
-        self.assertLess(seal_tb["fv_owner_win_rate"], fv_tb["fv_owner_win_rate"])
+    def test_activity_tiebreak_and_free_shadow_powers(self) -> None:
+        res = simulate_double_life(3, games=500, seed=101)
+        self.assertEqual(res["dead_dispatch_plays"], 0)
+        self.assertGreater(res["shadow_power_activation_rate"], 0.3)
+        self.assertLessEqual(abs(res["fv_owner_win_rate"] - (1.0 / 3.0)), 0.08)
 
 
 class RepublicTests(unittest.TestCase):
@@ -103,11 +109,68 @@ class UpgradedCouncilAndDispatcherTests(unittest.TestCase):
             res = simulate_any_mode(players, games=5, seed=1234 + players)
             self.assertIn("rules_version", res)
 
+    def test_cover_up_seals_selfish_burn_and_anti_corruption_cracks_it(self) -> None:
+        game = RandomCouncilGame(5, seed=77)
+        # Force draw of 02 Immunity Pardon (selfish) + 07 Iron Shield (non-selfish)
+        game.deck = [7, 2]
+        game.players[1].archetype = "BACKSTABBER"
+        # Ensure Spymaster doesn't steal randomness during deterministic setup
+        game.players[2].used_power_game = True
+        game._play_or_repeal(1, 1)
+        self.assertIn(7, game.sealed_black_file)
+        self.assertNotIn(7, game.black_file)
+        # Ordinary Cut read sees only open black_file (empty), NOT sealed_black_file!
+        game._cut(1)
+        cut_read = next(e for e in game.events if e["event"] == "black_file_read_by_cut")
+        self.assertNotIn(7, cut_read["cards"])
+        # Open Gallery cracks the sealed Cover-Up!
+        game._apply_card_effect(1, game.ruleset.dispatch("open_gallery"), 1)
+        self.assertIn(7, game.public_black_file)
+        self.assertGreater(game.counts["cover_up_exposed"], 0)
+
+    def test_v33_dispatch_and_chair_fallbacks(self) -> None:
+        game = RandomCouncilGame(5, seed=88)
+        # 16 GOLD on empty Rail -> Compulsory Slate + First-Call transfer
+        game.rail.clear()
+        game._apply_card_effect(1, game.ruleset.dispatch("no_confidence"), 1)
+        self.assertTrue(game.forced_compulsory_slate_next)
+        self.assertIsNotNone(game.next_first_call_override)
+
+        # 01 RED with 0 Receipts -> steals 1 Clean Seal from a rival
+        before_seals = game.players[1].clean_seals
+        game._apply_card_effect(1, game.ruleset.dispatch("executive_privilege"), 2)
+        self.assertEqual(game.players[1].clean_seals, before_seals + 1)
+
+        # 05 RED at 3 Living -> shreds a card from Black File / Sealed File
+        game.living = {1, 2, 3}
+        game.sealed_black_file = [9]
+        game._apply_card_effect(1, game.ruleset.dispatch("shadow_broker"), 2)
+        self.assertEqual(game.sealed_black_file, [])
+        self.assertEqual(game.counts["black_file_card_shredded"], 1)
+
+        # 06 RED at 3 Living -> self-only Clean Slate protects only Investigator
+        game.receipts.append(Receipt(1, holder=4, betrayer=1))
+        game._apply_card_effect(1, game.ruleset.dispatch("clemency"), 2)
+        self.assertIn(1, game.clemency_protected_chairs)
+
+        # 10 RED -> sets skip_finale_speeches
+        game._apply_card_effect(1, game.ruleset.dispatch("gag_order"), 2)
+        self.assertTrue(game.skip_finale_speeches)
+
+        # 17 RED at 3 Living -> halves Finale Q&A
+        game._apply_card_effect(1, game.ruleset.dispatch("snap_purge_1"), 2)
+        self.assertTrue(game.finale_qa_halved)
+
     def test_extended_verify_core_rules(self) -> None:
         counts = verify_core_rules()
         self.assertGreater(counts["phase1_vote_profiles"], 20_000)
         self.assertGreater(counts["double_life_ballot_profiles"], 100)
+        self.assertGreater(counts["double_life_succession_cut_profiles"], 1_000)
         self.assertEqual(counts["republic_partitions"], 20)
+
+    def test_quick_benchmark_passes_all_kpis(self) -> None:
+        report = run_benchmark(seed=20261213, quick=True)
+        self.assertTrue(report["all_passed"], report["checks"])
 
 
 if __name__ == "__main__":

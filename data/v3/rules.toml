@@ -1,9 +1,9 @@
-# QUORUM v3.2 — Tunable Rule Parameters (SOURCE OF TRUTH for numbers)
+# QUORUM v3.3 — Tunable Rule Parameters (SOURCE OF TRUTH for numbers)
 #
 # Every constant the rulebook, the engine, and the sims depend on lives here.
 # Changing a value here is a RULES CHANGE: follow design/workflows/rules-change.md.
 
-version = "3.2"
+version = "3.3"
 
 [seals]
 starting_clean_seals = 3
@@ -17,10 +17,11 @@ phase1_knife_limit = 1        # a Chair may hold the Knife at most once in Phase
 first_call_token = true       # v3: rotating clockwise declare order, no shouting races
 
 [ballot]
-phase1_self_vote_allowed = false   # v3: universal no self-voting (incl. Shadow Chairs you nominated)
+phase1_self_vote_allowed = false   # v3.3: universal no self-voting (incl. ALL owned Chairs & nominated Shadow Chairs in Double Life)
 round1_runoff_seconds = 30
 # Tie for #1 resolution order (Phase 1):
 phase1_tiebreak_order = ["parliament_tiebreak_cup", "first_victim_starred_slip"]
+phase1_tiebreak_live_fallback = true   # v3.3 (DL-0014): if pre-cast starred slip was eliminated by Cup, First Victim chooses directly among remaining tied leaders
 round1_tiebreak_order = ["runoff", "first_declarer"]
 shield_requires_untied_second = true
 shield_requires_nonzero_votes = true
@@ -32,10 +33,12 @@ short_court_seconds = 90           # Phase 2
 timer_pauses = false               # v2: The Court timer NEVER stops
 precedent_rail_cap = 3             # 4th Decree replaces one of the Investigator's choice
 dispatch_draw = 2                  # draw 2, play 1, burn 1
+selfish_cover_up_sealed_burn = true  # v3.3 (DL-0013): playing a ★ Selfish card seals its burned partner until exposed or post-Finale
 
 [cut]
 # "The Knife Always Cuts": if no legal target exists, protections yield in this order.
 knife_always_cuts_yield_order = ["immunity_pardon", "iron_shield_extra_shield"]
+double_life_succession_outranks_shield = true  # v3.3 (DL-0011): Phase-1 Succession strictly outranks #2 Shield (0% pre-Flip double-elims)
 gavel_call_seconds = 15            # perjury happens AFTER the Cut, never during Court
 
 [flip]

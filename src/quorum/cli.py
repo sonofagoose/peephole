@@ -9,6 +9,7 @@ import sys
 from pathlib import Path
 from typing import Sequence
 
+from quorum.benchmark import render_benchmark_summary, run_benchmark
 from quorum.data import DATA_ROOT, DEFAULT_VERSION, DataError, load_ruleset
 from quorum.deal import make_deal
 from quorum.double_life import simulate_double_life, simulate_double_life_game
@@ -121,10 +122,21 @@ def _verify(_: argparse.Namespace) -> int:
     print(f"  Council Phase-1 slates checked:      {counts['phase1_slates']:,}")
     print(f"  Council Phase-1 vote profiles:       {counts['phase1_vote_profiles']:,}")
     print(f"  Double Life 3p ballot profiles:      {counts['double_life_ballot_profiles']:,}")
+    print(f"  Double Life Succession Cut proofs:   {counts['double_life_succession_cut_profiles']:,}")
     print(f"  Cut protection profiles checked:     {counts['cut_protection_profiles']:,}")
     print(f"  Republic 11–30p House partitions:    {counts['republic_partitions']:,}")
     print("  Scope: ballot/cut/partition invariants only; no strategy, balance, or human evidence.")
     return 0
+
+
+def _benchmark(args: argparse.Namespace) -> int:
+    rules = _load(args)
+    report = run_benchmark(seed=args.seed, ruleset=rules, quick=args.quick)
+    if args.format == "json":
+        print(json.dumps(report, indent=2))
+    else:
+        print(render_benchmark_summary(report), end="")
+    return 0 if report["all_passed"] else 1
 
 
 def _simulate(args: argparse.Namespace) -> int:
@@ -225,13 +237,26 @@ def build_parser() -> argparse.ArgumentParser:
     simulate.add_argument("--jury-style", choices=("mixed", "strategic", "bitter"), default="mixed")
     simulate.add_argument("--p0-policy", default=None, help="2p Shadow Duel P0 policy")
     simulate.add_argument("--p1-policy", default=None, help="2p Shadow Duel P1 policy")
-    simulate.add_argument("--finale-tiebreak", choices=("clean_seals_then_fv", "first_victim"), default=None)
+    simulate.add_argument(
+        "--finale-tiebreak",
+        choices=("activity_then_fv", "clean_seals_then_fv", "first_victim"),
+        default=None,
+    )
     simulate.add_argument("--parliament-vote-mode", choices=("per_chair", "per_player"), default="per_chair")
     simulate.add_argument("--houses", type=int, default=None, help="Republic parallel House count")
     simulate.add_argument("--bloc-placement", choices=("same_house", "split_houses"), default="same_house")
     simulate.add_argument("--trace", action="store_true", help="include one game's event trace; requires --games 1")
     _common_data_args(simulate)
     simulate.set_defaults(handler=_simulate)
+
+    bench = subparsers.add_parser(
+        "benchmark", help="run the Gate-2 A/B simulation benchmark across 2–20p"
+    )
+    bench.add_argument("--seed", type=int, default=20261213, help="deterministic benchmark seed")
+    bench.add_argument("--quick", action="store_true", help="reduced sample counts for fast CI smoke runs")
+    bench.add_argument("--format", choices=("text", "json"), default="text")
+    _common_data_args(bench)
+    bench.set_defaults(handler=_benchmark)
     return parser
 
 

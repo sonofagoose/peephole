@@ -45,6 +45,7 @@ def resolve_phase1_ballot(
     forbidden: Mapping[int, Iterable[int]] | None = None,
     tiebreak_cup: Sequence[int] = (),
     first_victim_slip: int | None = None,
+    first_victim_live_pick: int | None = None,
     round1: bool = False,
     runoff_winner: int | None = None,
     austerity: bool = False,
@@ -95,7 +96,14 @@ def resolve_phase1_ballot(
     else:
         trace.append(f"Tie for #1 between {leaders}.")
         knife, decided_by = _break_phase1_tie(
-            leaders, cands, tiebreak_cup, first_victim_slip, round1, runoff_winner, trace
+            leaders,
+            cands,
+            tiebreak_cup,
+            first_victim_slip,
+            first_victim_live_pick,
+            round1,
+            runoff_winner,
+            trace,
         )
     trace.append(f"Knife -> {knife} ({decided_by}).")
 
@@ -129,6 +137,7 @@ def _break_phase1_tie(
     cands: list[int],
     tiebreak_cup: Sequence[int],
     fv_slip: int | None,
+    fv_live_pick: int | None,
     round1: bool,
     runoff_winner: int | None,
     trace: list[str],
@@ -151,6 +160,9 @@ def _break_phase1_tie(
     if fv_slip in cup_leaders:
         trace.append(f"First Victim's starred slip names {fv_slip}.")
         return fv_slip, "first_victim"
+    if fv_live_pick in cup_leaders:
+        trace.append(f"First Victim starred slip eliminated; live pick names {fv_live_pick}.")
+        return fv_live_pick, "first_victim_live"
     raise ValueError(
         f"Unresolvable Phase-1 tie {cup_leaders}: First Victim slip {fv_slip!r} is not among them"
     )

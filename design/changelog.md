@@ -5,6 +5,13 @@ This file records project setup and rules changes. Rules changes cite a decision
 Bump the minor version (3.1, 3.2…) for any rules change that affects play; bump
 `version` in `data/v3/*.toml` to match.
 
+## v3.3: Blind-rematch structural fixes & Gate-2 A/B benchmark (2026-12-14, DL-0011..DL-0014)
+- **Double Life structural repair (`DL-0011`, closes `OQ-005`):** Enforced Phase-1 ownership self-vote ban (cannot vote for Public Chair, Secret Protege, or nominated Shadow Chair), promoted `Phase-1 Succession > #2 Shield` in `cut.py` (mathematically eliminating all pre-Flip double-eliminations across 3p & 4p), removed the 1-Seal Shadow power tax (now free once per round), and replaced Clean-Seal hoarding tiebreak with Active Offices (`most_active_offices`, then `first_victim`). Fixed human-consistency Finale voting in `double_life.py`.
+- **Zero dead-text Dispatches & 5p Chair dead zones (`DL-0012`, closes `OQ-006`, `OQ-008`, `OQ-023`, `OQ-025`):** Rewrote RED sides of `01`, `04`, `05`, `06`, `10`, added empty-Rail Compulsory Slate fallback to `16 GOLD`, and defined `17/18 Snap Purge` RED (*Emergency Tribunal*), removing all `TBD` texts. Added live fallbacks to Chairs `#1 Whip`, `#3 Censor`, `#4 Envoy`, and `#5 Prosecutor`.
+- **`★` Cover-Up & post-draw `#2 Spymaster` (`DL-0013`):** Playing a `★` Selfish Dispatch (`01–06`) slides its burned partner into a Sealed Cover-Up slot unreadable by Parliament unless cracked by `#2 Spymaster` (shifted to post-draw mid-Court audit), `08 Open Gallery`, `15 Audit the Vault`, `#5 Prosecutor`'s 2-target fallback, or a `Broken Receipt`.
+- **Tiebreak Cup live fallback (`DL-0014`, closes `OQ-027`):** Formalized `first_victim_live_pick` in `ballot.py` across all engines.
+- **Verification & handouts:** Expanded `verify_core_rules()` with exhaustive 3p/4p Double Life Succession Cut & ownership self-vote proofs, added unified Gate-2 `make benchmark` (`src/quorum/benchmark.py`), and added concise table quick-reminders to generated card sheets and player handouts (`render.py`).
+
 ## v3.2: Designer locks, balanced 2p symmetry, and full 2–20+ fractal engine (2026-12-13, DL-0008..DL-0010)
 - **Designer locks (`DL-0008`, `DL-0009`):** Locked QUORUM as standalone pure political game theory with Protocol 0 strictly optional (closing `OQ-014`, `OQ-019`), and locked 20p Republic to Two 10-Seat Houses merging at 8 survivors over 12 days.
 - **Shadow Duel symmetry solved (`DL-0010`):** Added Snake `ABBA-AB` turn order `[0, 1, 1, 0, 0, 1]`, P1 Opening Vault Peek komi, Fortify Locks on own Dead Chairs, and Speaker Succession Cascade tiebreak — verified `49.95%–51.25%` P0 across 20,000 games/policy in `src/quorum/shadow_duel.py`.

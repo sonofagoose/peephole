@@ -1,11 +1,11 @@
-# QUORUM v3.2 — Modes by Player Count (The Identity Gradient)
+# QUORUM v3.3 — Modes by Player Count (The Identity Gradient)
 #
 # status: "flagship"     = intended flagship; prioritize human playtests
 #         "retest"       = patched in v3, needs human re-test before going on the box
 #         "experimental" = bonus/spinoff mode; verified in simulation, needs human test
 #         "concept"      = topology locked, cross-House Gallery rules still open (OQ-016)
 
-version = "3.2"
+version = "3.3"
 
 [[mode]]
 id = "shadow_duel"
@@ -33,10 +33,13 @@ status = "retest"
 runtime_minutes = [30, 45]
 chairs_per_player = 2         # 1 Public Chair + 1 Secret Protege
 phase1_succession = true
+phase1_succession_outranks_shield = true
+phase1_forbid_all_owned_chairs = true
+shadow_power_seal_cost = 0    # v3.3 (DL-0011): free once per round (Trade-Only), removing Seal-hoarding tax
 ghost_ballot_only_when_public_seat_dies = true
-finale_tiebreak_order_3p = ["most_clean_seals", "first_victim"]
+finale_tiebreak_order_3p = ["most_active_offices", "first_victim"]
 finale_tiebreak_order_4p = ["first_victim"]
-notes = "3p uses Chairs 1-6, 4p uses Chairs 1-8 (includes provisional #8 Treasurer)."
+notes = "3p uses Chairs 1-6, 4p uses Chairs 1-8 (includes provisional #8 Treasurer). v3.3 (DL-0011): Succession strictly outranks #2 Shield (0% pre-Flip double-elims), bans voting for any owned Chair in Phase 1, makes Shadow powers free once/round, and replaces Clean-Seal hoarding tiebreak with Active Offices (Knives + Shields earned)."
 
 [[mode]]
 id = "council"
@@ -47,7 +50,7 @@ status = "flagship"
 runtime_minutes = [35, 60]
 chairs = "one_per_player"     # Chairs 1..N
 snap_purge = false
-notes = "Intended flagship. v3.1 blind rematch (seed 503103): 5/5 praised core voting/Seal/R2-tiebreak engine, 5/5 requested 5p Red Deck and Chair dead-zone fixes (OQ-023..025). Zero human playtests so far."
+notes = "Intended flagship. v3.3 (DL-0012/0013): scrubbed 5p dead-text RED Dispatches, closed Chair #1-#5 dead zones, added ★ Cover-Up sealed burns & post-draw Spymaster audit. Zero human playtests so far."
 
 [[mode]]
 id = "full_council"

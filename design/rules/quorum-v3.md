@@ -1,7 +1,7 @@
-# QUORUM — Working Rules v3.2
+# QUORUM — Working Rules v3.3
 
-> **Status:** WORKING BASELINE; not yet validated in a human playtest. Open questions below identify unresolved rules, blind-agent findings (`OQ-023..027`), and temporary rulings.
-> **Built from:** v2.0 Playtest Kit (base) + v3.0 Surgical Patch (overrides), v3.1 election safety rulings (`DL-0007`), and v3.2 designer locks + Shadow Duel symmetry (`DL-0008..0010`). v1 Master Doc is history.
+> **Status:** WORKING BASELINE; not yet validated in a human playtest. Incorporates the v3.3 surgical fixes (`DL-0011..0014`) closing Double Life pre-Flip double-eliminations, Final-Cut dead-text Dispatches, 5p Chair dead zones, `★` Cover-Up sealed burns, and `OQ-027`.
+> **Built from:** v2.0 Playtest Kit (base) + v3.0 Surgical Patch (overrides), v3.1 election safety rulings (`DL-0007`), v3.2 designer locks + Shadow Duel symmetry (`DL-0008..0010`), and v3.3 blind-rematch structural fixes (`DL-0011..0014`). v1 Master Doc is history.
 > **Numbers** (timers, caps, penalties) are mirrored from [`data/v3/rules.toml`](../../data/v3/rules.toml).
 > **Card text** lives only in [`data/v3/ministers.toml`](../../data/v3/ministers.toml) and
 > [`data/v3/dispatches.toml`](../../data/v3/dispatches.toml). The print sheet
@@ -58,7 +58,7 @@
 
 ### Beat 2: The Ballot (≈1 min)
 - Each Living player secretly writes **one candidate's Chair number** (no names) and drops it in the **Main Bowl**.
-- **No self-voting.** You may never vote for your own Chair, or for a Shadow Chair you nominated (Double Life).
+- **No self-voting.** You may never vote for your own Chair — or, in Double Life, for **any Chair you own (Public or Secret Protege)** or any Shadow Chair you nominated.
 - Each Dead player drops an anonymous slip in the **Tiebreak Cup**. The First Victim uses the **starred** slip.
 - **Ghost Ballot:** once per game, a Dead player may wrap their Ghost token around a candidate slip and put it in the **Main Bowl**. It counts as a full Living vote. Phase 1 only.
 - **The Whip's** extra ballot (if granted) goes in the Main Bowl.
@@ -67,16 +67,17 @@
   - **#2 → The Shield**, but only if #2 has more than 0 votes **and** is untied (*Iron Shield* and *The Envoy* modify this). The Shield clears Empty Suit and protects against the next Cut.
 - **Tie for #1:**
   1. Dump the Tiebreak Cup, counting only slips for the tied leaders.
-  2. Still tied: the tied leader on the First Victim's starred slip wins. *(If the pre-cast starred slip names a candidate not among the remaining tied leaders, the First Victim chooses directly among those remaining leaders — working ruling, `⚠ OQ-027`.)*
+  2. Still tied: the tied leader on the First Victim's starred slip wins. If the pre-cast starred slip names a candidate eliminated by the Tiebreak Cup, the First Victim chooses directly among the remaining tied leaders (`DL-0014`).
   3. **Round 1** (empty Parliament): 30-second runoff. If still tied, the earliest declarer in First-Call order wins.
 
 ### Beat 3: The Court (3:00, and the timer NEVER pauses)
 Everything below happens live, before time runs out:
 - **Black File Draw (first 30s):** the Investigator secretly draws **2 Dispatches**, plays **1** using its **GOLD** side, and burns the other **face-down into The Black File**.
+  - **Cover-Up (`★`, `DL-0013`):** Whenever you **play** a `★` Selfish Dispatch (`01–06`), slide the card you burn sideways into the **Sealed Cover-Up** slot instead of the open Black File. Parliament **cannot** read Sealed Cover-Up cards unless exposed by `#2 Spymaster`, `08 Open Gallery`, `15 Audit the Vault`, `#5 Prosecutor`'s 2-target fallback, or a `Broken Receipt` (otherwise revealed after the Finale). Normal (non-`★`) plays burn into the readable Black File as usual.
   - *Decree* → goes on the Precedent Rail (max **3**; when a 4th arrives, the Investigator picks one to remove). *Shock* → resolve, then discard.
-  - *Alternative:* burn **both** cards face-down to **Repeal** any 1 active Decree.
-  - No Living player may look at The Black File.
-- **Trade-Only Minister Powers:** each Living player may use their Minister power **once per round**, strictly **on or for another Chair**. Immediate trades (powers, repeals, handing over Seals) are **binding** once agreed aloud.
+  - *Alternative:* burn **both** cards face-down into the readable Black File to **Repeal** any 1 active Decree.
+  - No Living player may look at The Black File (except via `05 ★ Shadow Broker` RED on the Final Cut).
+- **Trade-Only Minister Powers:** each Living player may use their Minister power **once per round**, strictly **on or for another Chair**. Immediate trades (powers, repeals, handing over Seals) are **binding** once agreed aloud. `#2 Spymaster` (once per game) fires **post-draw during The Court** to audit the card just burned — including `★` Cover-Up burns.
 - **Pact Seals:** see §4. The Investigator may **accept at most 1 Pact Seal per Court** (`⚠ OQ-001`).
 - **Open table talk:** the Dead may talk, question, accuse and bluff freely from Parliament.
 
@@ -140,6 +141,7 @@ Everything below happens live, before time runs out:
 If every other Living Chair is protected, protections yield in this order until a legal target exists:
 1. *Immunity Pardon* (card 02) yields. *Working ruling:* v3 named "Diplomatic Immunity", a card that is no longer in the v3 deck (`⚠ OQ-002`).
 2. The **extra** Shield granted by *Iron Shield* yields. The Investigator picks which tied Shield holder loses protection.
+3. **Double Life Phase-1 only (`DL-0011`):** if Phase-1 Succession protects every remaining 1-dead player's Chair and the sole 0-dead player holds both the Knife and the regular `#2 Shield`, **the regular `#2 Shield` yields** so Phase-1 Succession is NEVER broken (`0%` pre-Flip double-eliminations).
 
 The Investigator can never Cut themselves.
 
@@ -166,19 +168,20 @@ Mode status comes from [`data/v3/modes.toml`](../../data/v3/modes.toml).
 Everything above, with **1 human = 1 Chair**. No Snap Purge.
 
 ### 8.2 Full Council, 8–10p *(RETEST, 75–120 min or Slow Burn)*
-- Add Dispatches 17–18 (*Snap Purge I & II*). Their RED sides are undefined (`⚠ OQ-006`).
+- Add Dispatches 17–18 (*Snap Purge I & II*, including v3.3 Emergency Tribunal RED side `DL-0012`).
 - Chairs 8–10 are **provisional** (`⚠ OQ-007`).
 - **Six-Day Slow Burn:** 1 round = 1 real day. 10:00 AM Cut announced (except Day 1). 10:30 AM–4:50 PM Slate and campaigning. 5:00 PM ballot closes. 5:30 PM–9:59 AM the Overnight Court. The Phase-2 Investigator submits their Cut by 11:00 PM; it is announced at 10:00 AM.
 
-### 8.3 Double Life, 3–4p *(RETEST, 30–45 min)*
+### 8.3 Double Life, 3–4p *(RETEST, 30–45 min — v3.3 structural repair `DL-0011`)*
 Same rules, with these changes:
 1. **Chairs:** 3p uses Chairs 1–6; 4p uses Chairs 1–8. Each player gets **1 Public Chair** (face-up: your seat and active power) and **1 Secret Protege** (face-down, dealt from the remaining Shadow Chairs).
-2. **Shadow Chair control:** any Living player may nominate a Shadow Chair. If it wins the Knife, **whoever nominated it** wields the Knife and the Black File draw. Triggering a Shadow Chair's power costs 1 Clean Seal, paid to the Speaker (still never on itself).
-3. **Shock Reveal:** when a Shadow Chair is Cut, its owner flips their Protege face-up and enters Parliament with that Chair (reads The Black File, becomes Speaker if it's Cut #1), **while their Public Seat is still alive**.
-4. **No Ghost stacking (v3):** you only get a Ghost Ballot when your **Public Seat** dies.
-5. **Phase-1 Succession (v3):** before the Flip, a player who already owns 1 Dead Chair **cannot lose their second**. If the Investigator targets that player's hidden Protege, it flips face-up and becomes their new Living Public Seat (**Succession Bounce**). The Investigator must then Cut a different unprotected Chair belonging to a player with **0 Dead Chairs**. Edge cases are open (`⚠ OQ-005`).
-6. **Phase 2 & Finale:** each player casts **1 Parliament vote per Dead Chair they openly own** (`⚠ OQ-005`: per-chair versus per-player). At Final Two, reveal any hidden Proteges. If **both Finalists belong to one player**, that player wins instantly (**Coup**). Otherwise Parliament votes.
-7. **Finale tiebreak:** 3p uses **most remaining Clean Seals**, then the First Victim. 4p uses the First Victim.
+2. **Shadow Chair control & Free Shadow Powers (`DL-0011`):** any Living player may nominate a Shadow Chair. If it wins the Knife, **whoever nominated it** wields the Knife and the Black File draw. Any Living player may trigger an unrevealed Shadow Chair's Trade-Only power **once per round for FREE (0 Seals)** for another Chair (still never on that Shadow Chair itself).
+3. **Phase-1 Ownership Self-Vote Ban (`DL-0011`):** in Phase 1, you may NEVER vote for **any Chair you own (Public Chair OR Secret Protege)** or any Shadow Chair you nominated. (If you own every candidate on a 2-chair Slate, you abstain.) In **Phase 2 and the Finale**, you **MAY** vote for your own Living Chair in Parliament.
+4. **Shock Reveal:** when a Shadow Chair is Cut, its owner flips their Protege face-up and enters Parliament with that Chair (reads The Black File, becomes Speaker if it's Cut #1), **while their Public Seat is still alive**. When your Public Seat is Cut first, your Secret Protege remains face-down until targeted (Succession Bounce) or until The Flip (when all surviving Proteges reveal as Public Seats for Phase 2).
+5. **No Ghost stacking (v3):** you only get a Ghost Ballot when your **Public Seat** dies.
+6. **Phase-1 Succession (`Succession > #2 Shield`, `DL-0011`):** before the Flip, a player who already owns 1 Dead Chair **cannot lose their second**. If the Investigator targets that player's hidden Protege, it flips face-up and becomes their new Living Public Seat (**Succession Bounce**). The Investigator must then Cut a Chair belonging to a player with **0 Dead Chairs** — and if the sole 0-dead player holds both the Knife and the regular `#2 Shield`, **their `#2 Shield` yields** so they must cut their own second Chair (`0%` pre-Flip double-eliminations; every player reaches The Flip at `1L/1D`).
+7. **Phase 2 & Finale:** each player casts **1 Parliament vote per Dead Chair they openly own**. At Final Two, reveal any hidden Proteges. If **both Finalists belong to one player**, that player wins instantly (**Coup**). Otherwise Parliament votes.
+8. **Finale tiebreak (`DL-0011`):** 3p uses **most Active Offices (total Knives + Shields earned across both of your Chairs)**, then the First Victim (replacing Clean-Seal hoarding). 4p uses the First Victim.
 
 ### 8.4 Big Brother Republic, 11–20+p *(LOCKED TOPOLOGY `DL-0009`; cross-House Gallery rules open `⚠ OQ-016`)*
 Time scales with headcount (no gong, no speedrun): **1 round = 1 real day**. At 20 players, **Two 10-Seat Houses** run in parallel, sharing one Parliament chat from Day 1. When each House reaches 4 survivors (Day 6, 8 Living / 12 Dead), they **merge into one 8-seat Supreme House** for Days 7–12 (12 days total). Parallel House execution is simulated in `src/quorum/republic.py`; cross-House Gallery powers and 11p/21+ details remain open (`⚠ OQ-016`, `⚠ OQ-022`).

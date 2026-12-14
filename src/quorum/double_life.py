@@ -39,6 +39,7 @@ class DLHuman:
     protege_revealed: bool = False
     clean_seals: int = 3
     ghost_available: bool = False
+    active_offices: int = 0
     dead_chairs: list[int] = field(default_factory=list)
     betrayed_by: set[int] = field(default_factory=set)
     broken_receipts_on_me: int = 0
@@ -65,8 +66,11 @@ class DoubleLifeGame:
         seed: int | None = None,
         ruleset: Ruleset | None = None,
         succession: bool = True,
+        succession_outranks_shield: bool | None = None,
+        forbid_all_owned_chairs: bool | None = None,
+        shadow_power_seal_cost: int | None = None,
         self_vote_allowed: bool | None = None,
-        finale_tiebreak: str | None = None,   # "clean_seals_then_fv" | "first_victim"
+        finale_tiebreak: str | None = None,   # "activity_then_fv" | "clean_seals_then_fv" | "first_victim"
         parliament_vote_mode: str = "per_chair",  # "per_chair" | "per_player"
         policy: str = "smart",                # "smart" | "random"
     ):
@@ -83,6 +87,22 @@ class DoubleLifeGame:
         self.seed = secrets.randbits(64) if seed is None else seed
         self.rng = random.Random(self.seed)
         self.succession = succession
+        mode = self.ruleset.mode_for(players)
+        self.succession_outranks_shield = (
+            bool(mode.raw.get("phase1_succession_outranks_shield", True))
+            if succession_outranks_shield is None
+            else succession_outranks_shield
+        )
+        self.forbid_all_owned_chairs = (
+            bool(mode.raw.get("phase1_forbid_all_owned_chairs", True))
+            if forbid_all_owned_chairs is None
+            else forbid_all_owned_chairs
+        )
+        self.shadow_power_seal_cost = (
+            int(mode.raw.get("shadow_power_seal_cost", 0))
+            if shadow_power_seal_cost is None
+            else shadow_power_seal_cost
+        )
         self.self_vote_allowed = (
             bool(self.ruleset.param("ballot.phase1_self_vote_allowed"))
             if self_vote_allowed is None
@@ -91,13 +111,16 @@ class DoubleLifeGame:
         self.parliament_vote_mode = parliament_vote_mode
         self.policy = policy
 
-        mode = self.ruleset.mode_for(players)
         if finale_tiebreak is None:
             order_key = f"finale_tiebreak_order_{players}p"
             tb_order = mode.raw.get(order_key, ["first_victim"])
-            self.finale_tiebreak = (
-                "clean_seals_then_fv" if tb_order and tb_order[0] == "most_clean_seals" else "first_victim"
-            )
+            first_tb = tb_order[0] if tb_order else "first_victim"
+            if first_tb == "most_active_offices":
+                self.finale_tiebreak = "activity_then_fv"
+            elif first_tb == "most_clean_seals":
+                self.finale_tiebreak = "clean_seals_then_fv"
+            else:
+                self.finale_tiebreak = "first_victim"
         else:
             self.finale_tiebreak = finale_tiebreak
 
@@ -121,6 +144,7 @@ class DoubleLifeGame:
         self.rng.shuffle(self.deck)
         self.discard: list[int] = []
         self.black_file: list[int] = []
+        self.sealed_black_file: list[int] = []
         self.rail: list[tuple[int, int]] = []  # (card_id, side_phase)
         self.spymaster_used = False
         self.exposed_burns: set[int] = set()
@@ -133,6 +157,10 @@ class DoubleLifeGame:
         self.phase1_rounds = 0
         self.phase2_rounds = 0
         self.pardoned_chair_next: dict[int, int] = {}
+        self.coronation_p2_waiver: set[int] = set()
+        self.clemency_protected_humans: set[int] = set()
+        self.forced_compulsory_slate_next = False
+        self.perjury_blocked_this_round = False
         self.waive_empty_suit = False
         self.counts: Counter[str] = Counter()
         self.trace: list[dict[str, Any]] = []
@@ -174,14 +202,24 @@ class DoubleLifeGame:
         else:
             played, burned = self.rng.choice(((d1, d2), (d2, d1)))
 
-        # Once-per-game Spymaster check (if living & unused)
+        # Cover-Up (★): playing a selfish card seals its burned partner (DL-0013)
+        cover_up_enabled = bool(self.ruleset.params.get("court", {}).get("selfish_cover_up_sealed_burn", False))
+        is_cover_up = cover_up_enabled and played.selfish
+        if is_cover_up:
+            self.sealed_black_file.append(burned.id)
+            self.counts["cover_up_burned"] += 1
+        else:
+            self.black_file.append(burned.id)
+
+        # Once-per-game post-draw Spymaster audit (can crack ★ Cover-Up burns!)
         spy_chairs = [c for c in self._living_chairs() if self.chairs[c].minister_slug == "spymaster"]
-        if spy_chairs and not self.spymaster_used and self.rng.random() < 0.35:
+        if spy_chairs and not self.spymaster_used and self.rng.random() < (0.48 if is_cover_up else 0.30):
             self.spymaster_used = True
             self.exposed_burns.add(burned.id)
             self.counts["spymaster_peek"] += 1
+            if is_cover_up:
+                self.counts["cover_up_exposed"] += 1
 
-        self.black_file.append(burned.id)
         self.discard.append(played.id)
         side = played.side(phase)
         if side.kind == "decree":
@@ -191,19 +229,49 @@ class DoubleLifeGame:
                 self.rail.pop(0)
 
         slug = played.slug
+        all_burns = self.black_file + self.sealed_black_file
         if slug == "immunity_pardon" and phase == 1:
             self.pardoned_chair_next[knife_chair] = self.round + 1
         elif slug == "coronation" and phase == 1:
             self.chairs[knife_chair].knife_used_p1 = False
+        elif slug == "coronation" and phase == 2:
+            self.coronation_p2_waiver.add(knife_chair)
+            self.counts["coronation_red_rebuttal"] += 1
+        elif slug == "shadow_broker" and phase == 2:
+            if len(self._living_chairs()) <= 3:
+                if all_burns:
+                    shred = self.rng.choice(all_burns)
+                    if shred in self.sealed_black_file:
+                        self.sealed_black_file.remove(shred)
+                    elif shred in self.black_file:
+                        self.black_file.remove(shred)
+                    self.counts["shadow_broker_shred"] += 1
+            else:
+                self.counts["shadow_broker_p2_cancel"] += 1
         elif slug == "clemency" and phase == 2:
-            self.waive_empty_suit = True
+            if len(self._living_chairs()) <= 3:
+                self.clemency_protected_humans.add(wielder_pid)
+            else:
+                self.perjury_blocked_this_round = True
+        elif slug == "gag_order" and phase == 2:
+            self.counts["gag_order_public_floor"] += 1
         elif slug == "no_confidence" and phase == 1:
-            self.rail.clear()
+            if self.rail:
+                self.rail.clear()
+                self.counts["no_confidence_repealed"] += 1
+            else:
+                self.forced_compulsory_slate_next = True
+                self.counts["no_confidence_empty_rail_fallback"] += 1
         elif slug in {"open_gallery", "audit_the_vault"}:
-            if phase == 1 and self.black_file:
-                self.exposed_burns.add(self.black_file[-1] if slug == "open_gallery" and self.phase1_rounds == 1 else self.rng.choice(self.black_file))
+            if phase == 1 and all_burns:
+                pick = burned.id if (slug == "open_gallery" and self.phase1_rounds == 1) else self.rng.choice(all_burns)
+                self.exposed_burns.add(pick)
+                if pick in self.sealed_black_file:
+                    self.counts["cover_up_exposed"] += 1
             elif phase == 2:
-                self.exposed_burns.update(self.black_file)
+                newly_exposed_sealed = set(self.sealed_black_file) - self.exposed_burns
+                self.exposed_burns.update(all_burns)
+                self.counts["cover_up_exposed"] += len(newly_exposed_sealed)
         elif slug == "austerity" and phase == 2:
             for pid in self._living_humans():
                 if self.humans[pid].clean_seals > 0:
@@ -217,6 +285,15 @@ class DoubleLifeGame:
         elif slug == "executive_privilege" and phase == 2:
             if self.humans[wielder_pid].broken_receipts_on_me > 0:
                 self.humans[wielder_pid].broken_receipts_on_me -= 1
+            else:
+                others = [pid for pid in self._living_humans() if pid != wielder_pid and self.humans[pid].clean_seals > 0]
+                if others:
+                    target = self.rng.choice(others)
+                    self.humans[target].clean_seals -= 1
+                    self.humans[wielder_pid].clean_seals += 1
+                    self.counts["exec_priv_red_seal_steal"] += 1
+        elif "TBD" in side.text.upper():
+            self.counts["dead_dispatch_plays"] += 1
 
     def _phase1_round(self) -> None:
         self.round += 1
@@ -233,35 +310,40 @@ class DoubleLifeGame:
         if not eligible:
             eligible = list(living_chairs)
 
-        # Rotating First-Call Slate declaration (max 3)
+        self.perjury_blocked_this_round = False
+
+        # Rotating First-Call Slate declaration (max 3; Compulsory if forced by No Confidence empty Rail)
         circle = list(range(1, self.players_count + 1))
         idx = circle.index(self.first_call_pid)
         order = [p for p in (circle[idx:] + circle[:idx]) if p in living_humans]
 
         slate: list[int] = []
         nominator: dict[int, int] = {}
-        for pid in order:
-            if len(slate) >= 3:
-                break
-            h = self.humans[pid]
-            own_elig = [c for c in (h.public_chair, h.protege_chair) if c in eligible and c not in slate]
-            if self.policy == "smart" and own_elig:
-                # Prefer nominating own Public Seat first to clear Empty Suit while keeping Protege hidden
-                if h.public_chair in own_elig and self.rng.random() < 0.72:
-                    pick = h.public_chair
+        if self.forced_compulsory_slate_next:
+            self.forced_compulsory_slate_next = False
+            slate = list(eligible)
+        else:
+            for pid in order:
+                if len(slate) >= 3:
+                    break
+                h = self.humans[pid]
+                own_elig = [c for c in (h.public_chair, h.protege_chair) if c in eligible and c not in slate]
+                if self.policy == "smart" and own_elig:
+                    if h.public_chair in own_elig and self.rng.random() < 0.72:
+                        pick = h.public_chair
+                    else:
+                        pick = self.rng.choice(own_elig)
                 else:
-                    pick = self.rng.choice(own_elig)
-            else:
-                avail = [c for c in eligible if c not in slate]
-                pick = self.rng.choice(avail) if avail else None
-            if pick is not None:
-                slate.append(pick)
-                nominator[pick] = pid
+                    avail = [c for c in eligible if c not in slate]
+                    pick = self.rng.choice(avail) if avail else None
+                if pick is not None:
+                    slate.append(pick)
+                    nominator[pick] = pid
 
         if not slate:
             slate = list(eligible)
 
-        # Ballot (Universal No Self-Voting: cannot vote for own Public Seat OR Shadow Chair you nominated!)
+        # Ballot (Universal No Self-Voting: v3.3 bans Public Chair, Secret Protege, AND any Shadow Chair you nominated!)
         forbidden: dict[int, set[int]] = {}
         votes: list[Vote] = []
         if len(slate) > 1:
@@ -271,6 +353,8 @@ class DoubleLifeGame:
                 if not self.self_vote_allowed:
                     if self.chairs[h.public_chair].alive:
                         banned.add(h.public_chair)
+                    if self.forbid_all_owned_chairs and self.chairs[h.protege_chair].alive:
+                        banned.add(h.protege_chair)
                     for c, nom in nominator.items():
                         if nom == pid:
                             banned.add(c)
@@ -278,8 +362,7 @@ class DoubleLifeGame:
                 allowed = [c for c in slate if c not in banned]
                 if not allowed:
                     continue
-                # Note: if player has secret protege on slate nominated by SOMEONE ELSE, they can vote for it!
-                if self.policy == "smart" and h.protege_chair in allowed:
+                if self.policy == "smart" and not self.forbid_all_owned_chairs and h.protege_chair in allowed:
                     choice = h.protege_chair
                 elif self.policy == "smart":
                     non_betrayers = [c for c in allowed if self.chairs[c].owner not in h.betrayed_by]
@@ -294,7 +377,7 @@ class DoubleLifeGame:
                     g_choices = [c for c in slate if c not in forbidden.get(pid, set())]
                     if not g_choices:
                         continue
-                    if self.policy == "smart" and h.protege_chair in g_choices:
+                    if self.policy == "smart" and not self.forbid_all_owned_chairs and h.protege_chair in g_choices:
                         g_pick = h.protege_chair
                     else:
                         g_pick = self.rng.choice(g_choices)
@@ -315,6 +398,7 @@ class DoubleLifeGame:
         runoff_winner: int | None = None
         cup: list[int] = []
         fv_slip: int | None = None
+        fv_live_pick: int | None = None
         if len(slate) > 1 and len(leaders_pre) > 1:
             if round1:
                 runoff = Counter({c: 0 for c in leaders_pre})
@@ -339,7 +423,7 @@ class DoubleLifeGame:
                 if fv_slip not in c_leaders and self.first_victim_chair is not None:
                     fv_owner = self.chairs[self.first_victim_chair].owner
                     own_c = [c for c in c_leaders if self.chairs[c].owner == fv_owner]
-                    fv_slip = self.rng.choice(own_c) if own_c else self.rng.choice(c_leaders)
+                    fv_live_pick = self.rng.choice(own_c) if own_c else self.rng.choice(c_leaders)
 
         ballot_res = resolve_phase1_ballot(
             slate,
@@ -348,6 +432,7 @@ class DoubleLifeGame:
             forbidden=forbidden,
             tiebreak_cup=cup,
             first_victim_slip=fv_slip,
+            first_victim_live_pick=fv_live_pick,
             round1=round1,
             runoff_winner=runoff_winner,
             austerity=self._has_decree("austerity", 1),
@@ -368,19 +453,24 @@ class DoubleLifeGame:
 
         self.chairs[knife].knife_used_p1 = True
         self.chairs[knife].empty_suit = False
+        self.humans[self.chairs[knife].owner].active_offices += 1
         for s in shields:
             self.chairs[s].empty_suit = False
+            self.humans[self.chairs[s].owner].active_offices += 1
 
-        # Court: Draw 2 Dispatches + optional Seal pact (costing/risking Clean Seals!)
+        # Court: Draw 2 Dispatches + Shadow power activation + optional Seal pact
         self._play_dispatch(wielder_pid, knife, 1)
 
-        # Optional Shadow Chair power spend (1 Clean Seal -> creates real Seal variance for 3p tiebreak!)
-        if self.rng.random() < 0.30:
-            spenders = [p for p in living_humans if self.humans[p].clean_seals > 0]
+        # Shadow Chair power activation (free in v3.3 -> higher realistic activation!)
+        shadow_prob = 0.55 if self.shadow_power_seal_cost == 0 else 0.30
+        if self.rng.random() < shadow_prob:
+            spenders = [p for p in living_humans if self.humans[p].clean_seals >= self.shadow_power_seal_cost]
             if spenders:
                 sp = self.rng.choice(spenders)
-                self.humans[sp].clean_seals -= 1
-                self.counts["shadow_power_seal_spent"] += 1
+                self.humans[sp].clean_seals -= self.shadow_power_seal_cost
+                self.counts["shadow_power_activated"] += 1
+                if self.shadow_power_seal_cost > 0:
+                    self.counts["shadow_power_seal_spent"] += 1
 
         # Optional Seal pact with max 1 Seal per Court
         pact_target_pid: int | None = None
@@ -396,16 +486,19 @@ class DoubleLifeGame:
             c for c, eff in self.pardoned_chair_next.items()
             if eff == self.round and self.chairs[c].alive and self._has_decree("immunity_pardon", 1)
         }
-        cut_opts = legal_cut_targets(
+        raw_opts = legal_cut_targets(
             living_chairs, knife, shield=regular_shield, extra_shields=extra_shields, pardoned=pardoned
         )
-        raw_targets = sorted(cut_opts.targets)
+        raw_targets = sorted(raw_opts.targets)
 
-        # Wielder tries to avoid cutting their own chairs
+        # Wielder initially tries to avoid cutting their own chairs
         non_own = [c for c in raw_targets if self.chairs[c].owner != wielder_pid] or raw_targets
         attempt = self.rng.choice(non_own)
 
         if self.succession:
+            one_dead_chairs = {
+                c for c in living_chairs if len(self.humans[self.chairs[c].owner].dead_chairs) >= 1
+            }
             attempt_owner = self.chairs[attempt].owner
             if len(self.humans[attempt_owner].dead_chairs) >= 1:
                 # SUCCESSION BOUNCE! Reveal hidden Protege as their new Public Seat & bounce!
@@ -414,22 +507,38 @@ class DoubleLifeGame:
                 h.protege_revealed = True
                 h.public_chair = attempt
                 self.chairs[attempt].is_public = True
-                bounce_pool = [
-                    c for c in raw_targets
-                    if len(self.humans[self.chairs[c].owner].dead_chairs) == 0
-                    and self.chairs[c].owner != wielder_pid
-                ]
-                if not bounce_pool:
+                if self.succession_outranks_shield:
+                    succ_opts = legal_cut_targets(
+                        living_chairs,
+                        knife,
+                        shield=regular_shield,
+                        extra_shields=extra_shields,
+                        pardoned=pardoned,
+                        succession_protected=one_dead_chairs,
+                    )
+                    if "phase1_double_life_shield" in succ_opts.yielded:
+                        self.counts["succession_trumped_shield"] += 1
+                    if "phase1_double_life_succession" in succ_opts.yielded:
+                        self.counts["succession_no_bounce_fallback"] += 1
+                    succ_targets = sorted(succ_opts.targets)
+                    prefer_other = [c for c in succ_targets if self.chairs[c].owner != wielder_pid]
+                    cut = self.rng.choice(prefer_other or succ_targets)
+                else:
                     bounce_pool = [
                         c for c in raw_targets
                         if len(self.humans[self.chairs[c].owner].dead_chairs) == 0
+                        and self.chairs[c].owner != wielder_pid
                     ]
-                if bounce_pool:
-                    cut = self.rng.choice(bounce_pool)
-                else:
-                    # Honest fallback: no 0-dead unprotected chair exists (e.g. Shielded!)
-                    self.counts["succession_no_bounce_fallback"] += 1
-                    cut = attempt
+                    if not bounce_pool:
+                        bounce_pool = [
+                            c for c in raw_targets
+                            if len(self.humans[self.chairs[c].owner].dead_chairs) == 0
+                        ]
+                    if bounce_pool:
+                        cut = self.rng.choice(bounce_pool)
+                    else:
+                        self.counts["succession_no_bounce_fallback"] += 1
+                        cut = attempt
             else:
                 cut = attempt
         else:
@@ -482,9 +591,14 @@ class DoubleLifeGame:
     def _phase2_round(self) -> None:
         self.round += 1
         self.phase2_rounds += 1
+        self.perjury_blocked_this_round = False
         living = self._living_chairs()
         dead = self._dead_chairs()
-        candidates = [c for c in living if c != self.prev_knife_chair]
+        candidates = [
+            c for c in living
+            if c != self.prev_knife_chair or c in self.coronation_p2_waiver
+        ]
+        self.coronation_p2_waiver.clear()
         if not candidates:
             candidates = list(living)
 
@@ -538,6 +652,7 @@ class DoubleLifeGame:
         knife = res.knife
         wielder_pid = self.chairs[knife].owner
         self.chairs[knife].empty_suit = False
+        self.humans[wielder_pid].active_offices += 1
         self._play_dispatch(wielder_pid, knife, 2)
 
         cut_cands = [c for c in living if c != knife]
@@ -560,38 +675,36 @@ class DoubleLifeGame:
             return self._package(winner=o0, coup=True, tiebreak=False, decided_by="coup", finalists=(f0, f1))
 
         scores = {o0: 0, o1: 0}
-        fv_choice = o0 if fv_owner == o0 else (o1 if fv_owner == o1 else self.rng.choice((o0, o1)))
+        # Consistent per-human preference for non-finalist Parliament members (fixes random self-splitting bug)
+        human_pref: dict[int, int] = {}
+        for p in self.humans:
+            if p == o0:
+                human_pref[p] = o0
+            elif p == o1:
+                human_pref[p] = o1
+            else:
+                s0 = -2.0 * (o0 in self.humans[p].betrayed_by) - 0.5 * self.humans[o0].broken_receipts_on_me + self.rng.random()
+                s1 = -2.0 * (o1 in self.humans[p].betrayed_by) - 0.5 * self.humans[o1].broken_receipts_on_me + self.rng.random()
+                human_pref[p] = o0 if s0 >= s1 else o1
+        fv_choice = human_pref[fv_owner]
         dead = self._dead_chairs()
         if self.parliament_vote_mode == "per_chair":
             for dc in dead:
                 p = self.chairs[dc].owner
-                if p == o0:
-                    scores[o0] += 1
-                elif p == o1:
-                    scores[o1] += 1
-                else:
-                    # Third party prefers non-betrayer / fewer receipts
-                    s0 = -2.0 * (o0 in self.humans[p].betrayed_by) - 0.5 * self.humans[o0].broken_receipts_on_me + self.rng.random()
-                    s1 = -2.0 * (o1 in self.humans[p].betrayed_by) - 0.5 * self.humans[o1].broken_receipts_on_me + self.rng.random()
-                    scores[o0 if s0 >= s1 else o1] += 1
+                scores[human_pref[p]] += 1
         else:
             for p in sorted({self.chairs[dc].owner for dc in dead}):
-                if p == o0:
-                    scores[o0] += 1
-                elif p == o1:
-                    scores[o1] += 1
-                else:
-                    scores[self.rng.choice((o0, o1))] += 1
+                scores[human_pref[p]] += 1
 
         es_pen = 0 if self.waive_empty_suit else int(self.ruleset.param("finale.empty_suit_penalty"))
         rec_pen = int(self.ruleset.param("finale.broken_receipt_penalty"))
-        if self.chairs[f0].empty_suit:
+        if self.chairs[f0].empty_suit and o0 not in self.clemency_protected_humans:
             scores[o0] -= es_pen
-        if self.chairs[f1].empty_suit:
+        if self.chairs[f1].empty_suit and o1 not in self.clemency_protected_humans:
             scores[o1] -= es_pen
-        if self.humans[o0].broken_receipts_on_me > 0:
+        if self.humans[o0].broken_receipts_on_me > 0 and o0 not in self.clemency_protected_humans:
             scores[o0] -= rec_pen
-        if self.humans[o1].broken_receipts_on_me > 0:
+        if self.humans[o1].broken_receipts_on_me > 0 and o1 not in self.clemency_protected_humans:
             scores[o1] -= rec_pen
 
         if scores[o0] != scores[o1]:
@@ -599,7 +712,13 @@ class DoubleLifeGame:
             return self._package(winner=winner, coup=False, tiebreak=False, decided_by="votes", finalists=(f0, f1))
 
         # Tied Finale!
-        if self.finale_tiebreak == "clean_seals_then_fv":
+        if self.finale_tiebreak == "activity_then_fv":
+            a0 = self.humans[o0].active_offices
+            a1 = self.humans[o1].active_offices
+            if a0 != a1:
+                winner = o0 if a0 > a1 else o1
+                return self._package(winner=winner, coup=False, tiebreak=True, decided_by="active_offices", finalists=(f0, f1))
+        elif self.finale_tiebreak == "clean_seals_then_fv":
             s0 = self.humans[o0].clean_seals
             s1 = self.humans[o1].clean_seals
             if s0 != s1:
@@ -611,8 +730,9 @@ class DoubleLifeGame:
         self, *, winner: int, coup: bool, tiebreak: bool, decided_by: str, finalists: tuple[int, int]
     ) -> dict[str, Any]:
         fv_owner = self.chairs[self.first_victim_chair].owner if self.first_victim_chair else None
-        unique_burns = len(set(self.black_file))
-        unique_exposed = len(self.exposed_burns & set(self.black_file))
+        all_burns = set(self.black_file) | set(self.sealed_black_file)
+        unique_burns = len(all_burns)
+        unique_exposed = len(self.exposed_burns & all_burns)
         return {
             "model": "double_life_v3",
             "rules_version": self.ruleset.version,
@@ -658,6 +778,9 @@ def simulate_double_life_game(
     seed: int | None = None,
     ruleset: Ruleset | None = None,
     succession: bool = True,
+    succession_outranks_shield: bool | None = None,
+    forbid_all_owned_chairs: bool | None = None,
+    shadow_power_seal_cost: int | None = None,
     finale_tiebreak: str | None = None,
     parliament_vote_mode: str = "per_chair",
     policy: str = "smart",
@@ -667,6 +790,9 @@ def simulate_double_life_game(
         seed=seed,
         ruleset=ruleset,
         succession=succession,
+        succession_outranks_shield=succession_outranks_shield,
+        forbid_all_owned_chairs=forbid_all_owned_chairs,
+        shadow_power_seal_cost=shadow_power_seal_cost,
         finale_tiebreak=finale_tiebreak,
         parliament_vote_mode=parliament_vote_mode,
         policy=policy,
@@ -680,6 +806,9 @@ def simulate_double_life(
     seed: int | None = None,
     ruleset: Ruleset | None = None,
     succession: bool = True,
+    succession_outranks_shield: bool | None = None,
+    forbid_all_owned_chairs: bool | None = None,
+    shadow_power_seal_cost: int | None = None,
     finale_tiebreak: str | None = None,
     parliament_vote_mode: str = "per_chair",
     policy: str = "smart",
@@ -705,6 +834,9 @@ def simulate_double_life(
             seed=g_seed,
             ruleset=rs,
             succession=succession,
+            succession_outranks_shield=succession_outranks_shield,
+            forbid_all_owned_chairs=forbid_all_owned_chairs,
+            shadow_power_seal_cost=shadow_power_seal_cost,
             finale_tiebreak=finale_tiebreak,
             parliament_vote_mode=parliament_vote_mode,
             policy=policy,
@@ -727,6 +859,8 @@ def simulate_double_life(
         "batch_seed": actual_seed,
         "policy": policy,
         "succession": succession,
+        "succession_outranks_shield": succession_outranks_shield,
+        "forbid_all_owned_chairs": forbid_all_owned_chairs,
         "finale_tiebreak": finale_tiebreak or "mode_default",
         "parliament_vote_mode": parliament_vote_mode,
         "coup_rate": coups / games,
@@ -737,13 +871,16 @@ def simulate_double_life(
         "r1_deadlock_rate": event_counts.get("r1_three_way_deadlock", 0) / games,
         "p1_shield_rate": event_counts.get("p1_rounds_with_shield", 0) / p1_ballots,
         "succession_bounce_rate": event_counts.get("succession_bounces", 0) / games,
+        "succession_trumped_shield_rate": event_counts.get("succession_trumped_shield", 0) / games,
         "succession_fallback_rate": event_counts.get("succession_no_bounce_fallback", 0) / games,
+        "shadow_power_activation_rate": event_counts.get("shadow_power_activated", 0) / p1_ballots,
+        "dead_dispatch_plays": event_counts.get("dead_dispatch_plays", 0),
         "mean_unique_black_file_exposure": exp_sum / games,
         "decided_by": dict(sorted(decided_by.items())),
         "event_counts": dict(sorted(event_counts.items())),
         "policy_and_limits": [
-            "Models Public + Secret Protege ownership, Shock Reveal, Phase-1 Succession, No Self-Vote, No Ghost Stacking, and Dispatches.",
-            "Honestly measures residual early double-eliminations (e.g. when the only 0-dead candidate is Shielded).",
+            "Models Public + Secret Protege ownership, Shock Reveal, Phase-1 Succession (> #2 Shield in v3.3), Ownership Self-Vote Ban, No Ghost Stacking, ★ Cover-Up, and Dispatches.",
+            "Truthfully measures any residual double-eliminations (0.0% under Succession > #2 Shield).",
             "Heuristic policy evidence only; does not establish human fun or social bluffing.",
         ],
     }

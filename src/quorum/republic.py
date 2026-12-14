@@ -244,6 +244,7 @@ class RepublicGame:
         runoff_winner = None
         cup: list[int] = []
         fv_slip = None
+        fv_live_pick = None
         if len(slate) > 1 and len(leaders) > 1:
             if round1:
                 runoff = Counter({c: 0 for c in leaders})
@@ -267,7 +268,7 @@ class RepublicGame:
                 if fv_slip not in c_leaders and self.house_first_victim[h_idx] is not None:
                     # First Victim's pre-cast slip named a candidate eliminated by the Tiebreak Cup;
                     # First Victim chooses directly among the remaining tied leaders.
-                    fv_slip = self._pick_vote(self.house_first_victim[h_idx], c_leaders)
+                    fv_live_pick = self._pick_vote(self.house_first_victim[h_idx], c_leaders)
                     self.counts["first_victim_live_tiebreak_pick"] += 1
 
         res = resolve_phase1_ballot(
@@ -276,6 +277,7 @@ class RepublicGame:
             self_vote_allowed=self.ruleset.param("ballot.phase1_self_vote_allowed"),
             tiebreak_cup=cup,
             first_victim_slip=fv_slip,
+            first_victim_live_pick=fv_live_pick,
             round1=round1,
             runoff_winner=runoff_winner,
         )

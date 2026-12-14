@@ -64,12 +64,14 @@ def render_cards(ruleset: Ruleset, players: int) -> str:
 
     lines.extend([
         "",
-        "## Use notes",
+        "## Use notes & Table Quick Reminders",
         "",
         f"- Mode status: **{mode.status}**.",
         f"- Dispatches in this deal: **{len(dispatches)}**.",
-        "- Provisional cards and unresolved text are marked in the table; review "
-        "linked open questions before printing for a human session.",
+        "- **Cover-Up (★):** Playing a selfish `★` Dispatch (01–06) seals its burned partner card from Parliament unless cracked by #2 Spymaster, 08 Open Gallery, 15 Audit the Vault, #5 Prosecutor's 2-target fallback, or a Broken Receipt.",
+        "- **Pact Seals:** Investigator may give or receive at most **1** Seal-backed pact per Court; honored Seals return clean.",
+        "- **Phase-1 Ties:** Round 1 uses a 30s runoff then earliest First-Call declarer. Round 2+ uses the Parliament Tiebreak Cup, then First Victim's starred slip (or live pick if eliminated).",
+        "- Provisional cards are marked in the table; review linked open questions before printing for a human session.",
         "- This is a data-derived reference sheet, not a substitute for the rulebook.",
         "",
     ])
@@ -167,6 +169,14 @@ def render_player_handout(handout: dict[str, Any]) -> str:
         )
     if not secret:
         lines.append("No private assignment.")
+    lines.append("")
+    lines.append("QUICK REMINDERS")
+    lines.append("  - Pact Seals: max 1 Seal-backed pact per Investigator per Court; honored Seals return clean.")
+    lines.append("  - Cover-Up (★): playing a selfish ★ Dispatch (01–06) seals its burned partner from Parliament until exposed or post-Finale.")
+    lines.append("  - Phase-1 ties: R1 = 30s runoff -> earliest declarer; R2+ = Tiebreak Cup -> First Victim starred slip (or live pick).")
+    if handout["mode"] == "double_life":
+        lines.append("  - Double Life Phase 1: NEVER vote for ANY Chair you own (Public or Secret Protege) or nominated. Shadow powers are FREE once/round (Trade-Only).")
+        lines.append("  - Double Life Succession: before The Flip, 1-dead players cannot lose their 2nd Chair (Succession outranks #2 Shield). Phase 2/Finale allows voting for your own Chair.")
     lines.append("Keep any secret information on this handout private.")
     lines.append("")
     return "\n".join(lines)

@@ -48,6 +48,14 @@ class Phase1BallotTests(unittest.TestCase):
         starred = resolve_phase1_ballot([1, 2], votes, tiebreak_cup=[2, 1], first_victim_slip=1)
         self.assertEqual((cup.knife, cup.decided_by), (2, "tiebreak_cup"))
         self.assertEqual((starred.knife, starred.decided_by), (1, "first_victim"))
+        live = resolve_phase1_ballot(
+            [1, 2, 3],
+            [Vote(4, 1), Vote(5, 2), Vote(6, 3)],
+            tiebreak_cup=[1, 2],
+            first_victim_slip=3,
+            first_victim_live_pick=2,
+        )
+        self.assertEqual((live.knife, live.decided_by), (2, "first_victim_live"))
         with self.assertRaises(ValueError):
             resolve_phase1_ballot([1, 2], votes)
 
@@ -115,6 +123,18 @@ class CutTests(unittest.TestCase):
     def test_cut_rejected_at_final_two(self) -> None:
         with self.assertRaises(ValueError):
             legal_cut_targets({1, 2}, investigator=1)
+
+    def test_double_life_succession_strictly_outranks_shield(self) -> None:
+        # 4L/2D pre-Flip state: Chairs {1, 2} are 1-dead (Succession-protected);
+        # Investigator #3 (0-dead) holds Knife and their Protege #4 holds #2 Shield.
+        options = legal_cut_targets(
+            {1, 2, 3, 4},
+            investigator=3,
+            shield=4,
+            succession_protected={1, 2},
+        )
+        self.assertEqual(options.targets, frozenset({4}))
+        self.assertEqual(options.yielded, ("phase1_double_life_shield",))
 
     def test_invalid_protection_references_are_rejected(self) -> None:
         with self.assertRaises(ValueError):
