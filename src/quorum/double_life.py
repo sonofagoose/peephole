@@ -1,22 +1,20 @@
-"""Stateful, seeded simulator for 3–4 player Double Life (v3.1/v3.2).
+"""Stateful, seeded simulator for 3–4 player Double Life (v3.4).
 
 Models the 3–4p Identity Gradient cleanly without collapsing it into a flat Council:
   - Each human owns 1 Public Chair (1..N) and 1 Secret Protege (N+1..2N).
   - Shadow Chairs may be nominated onto the Slate; whoever nominated a Shadow Chair
     wields its Knife & Black File draw if it wins #1.
-  - Universal No Self-Voting: cannot vote for own Public Chair OR any Shadow Chair
-    you nominated onto the Slate.
+  - Universal No Self-Voting: cannot vote for any Chair you own (Public or Secret
+    Protege) or nominated — including the Round 2+ Tiebreak Cup.
+  - Unified No Back-to-Back Knife: no Chair may hold the Knife two rounds in a row.
   - Shock Reveal on Cut: cutting a Shadow Chair immediately flips its owner into
-    Parliament (with Black File access; Speaker if Cut #1) while their Public Seat lives.
-  - Phase-1 Succession: a human who already owns 1 Dead Chair CANNOT lose their 2nd
-    Chair before The Flip. Targeting their hidden Protege triggers a Succession Bounce
-    (reveals Protege as their new Public Seat and bounces the Cut to a 0-dead player's
-    unprotected Chair). Truthfully counts any residual double-eliminations (unlike the
-    archived script's hard-coded ``and False`` bug!).
+    Parliament (Speaker if Cut #1) while their Public Seat lives.
+  - Phase-1 Succession (> #2 Shield): a human who already owns 1 Dead Chair CANNOT
+    lose their 2nd Chair before The Flip. Targeting their hidden Protege reveals it
+    as their new Public Seat and bounces the Cut to a 0-dead player's Chair.
   - No Ghost Ballot Stacking: a human gains 1 Ghost Ballot only when their Public Seat dies.
-  - Supports comparing Finale tiebreak rules (``clean_seals_then_fv`` vs ``first_victim``)
-    and Parliament vote rules (``per_chair`` vs ``per_player``) to empirically test OQ-005
-    and OQ-012.
+  - Per-Player Finale (1 vote per human, including Finalists) + Knife-only Empty Suit
+    clearance so 3p Finales split 2–1 raw and Active Offices tiebreaks stay live.
 """
 
 from __future__ import annotations
@@ -70,16 +68,14 @@ class DoubleLifeGame:
         forbid_all_owned_chairs: bool | None = None,
         shadow_power_seal_cost: int | None = None,
         self_vote_allowed: bool | None = None,
-        finale_tiebreak: str | None = None,   # "activity_then_fv" | "clean_seals_then_fv" | "first_victim"
-        parliament_vote_mode: str = "per_chair",  # "per_chair" | "per_player"
-        policy: str = "smart",                # "smart" | "random"
+        finale_tiebreak: str | None = None,        # "activity_then_fv" | "clean_seals_then_fv" | "first_victim"
+        parliament_vote_mode: str | None = None,   # "per_player" | "per_chair" (defaults to modes.toml)
+        policy: str = "smart",                     # "smart" | "random"
     ):
         if players not in (3, 4):
             raise ValueError("Double Life supports 3 or 4 players")
         if policy not in {"smart", "random"}:
             raise ValueError("policy must be 'smart' or 'random'")
-        if parliament_vote_mode not in {"per_chair", "per_player"}:
-            raise ValueError("parliament_vote_mode must be 'per_chair' or 'per_player'")
 
         self.players_count = players
         self.n_chairs = players * 2
@@ -98,6 +94,8 @@ class DoubleLifeGame:
             if forbid_all_owned_chairs is None
             else forbid_all_owned_chairs
         )
+        self.tiebreak_cup_bans_own = bool(mode.raw.get("phase1_self_vote_ban_includes_tiebreak_cup", True))
+        self.phase1_knife_rule = str(mode.raw.get("phase1_knife_rule", "no_back_to_back"))
         self.shadow_power_seal_cost = (
             int(mode.raw.get("shadow_power_seal_cost", 0))
             if shadow_power_seal_cost is None
@@ -108,7 +106,10 @@ class DoubleLifeGame:
             if self_vote_allowed is None
             else self_vote_allowed
         )
-        self.parliament_vote_mode = parliament_vote_mode
+        resolved_vote_mode = parliament_vote_mode or str(mode.raw.get("finale_vote_mode", "per_player"))
+        if resolved_vote_mode not in {"per_chair", "per_player"}:
+            raise ValueError("parliament_vote_mode must be 'per_chair' or 'per_player'")
+        self.parliament_vote_mode = resolved_vote_mode
         self.policy = policy
 
         if finale_tiebreak is None:
@@ -144,7 +145,7 @@ class DoubleLifeGame:
         self.rng.shuffle(self.deck)
         self.discard: list[int] = []
         self.black_file: list[int] = []
-        self.sealed_black_file: list[int] = []
+        self.redacted_black_file: set[int] = set()
         self.rail: list[tuple[int, int]] = []  # (card_id, side_phase)
         self.spymaster_used = False
         self.exposed_burns: set[int] = set()
@@ -202,23 +203,19 @@ class DoubleLifeGame:
         else:
             played, burned = self.rng.choice(((d1, d2), (d2, d1)))
 
-        # Cover-Up (★): playing a selfish card seals its burned partner (DL-0013)
-        cover_up_enabled = bool(self.ruleset.params.get("court", {}).get("selfish_cover_up_sealed_burn", False))
-        is_cover_up = cover_up_enabled and played.selfish
-        if is_cover_up:
-            self.sealed_black_file.append(burned.id)
-            self.counts["cover_up_burned"] += 1
-        else:
-            self.black_file.append(burned.id)
+        # Unified single Black File (sealed in Phase 1 until Flip; Censor may redact)
+        self.black_file.append(burned.id)
+        if any(self.chairs[c].minister_slug == "censor" for c in self._living_chairs()) and self.rng.random() < 0.12:
+            self.redacted_black_file.add(burned.id)
+            self.counts["censor_redacted_burn"] += 1
 
-        # Once-per-game post-draw Spymaster audit (can crack ★ Cover-Up burns!)
+        # Once-per-game Spymaster inspect-any + public flip
+        readable = [cid for cid in self.black_file if cid not in self.redacted_black_file]
         spy_chairs = [c for c in self._living_chairs() if self.chairs[c].minister_slug == "spymaster"]
-        if spy_chairs and not self.spymaster_used and self.rng.random() < (0.48 if is_cover_up else 0.30):
+        if spy_chairs and not self.spymaster_used and readable and self.rng.random() < 0.32:
             self.spymaster_used = True
-            self.exposed_burns.add(burned.id)
+            self.exposed_burns.add(self.rng.choice(readable))
             self.counts["spymaster_peek"] += 1
-            if is_cover_up:
-                self.counts["cover_up_exposed"] += 1
 
         self.discard.append(played.id)
         side = played.side(phase)
@@ -229,7 +226,6 @@ class DoubleLifeGame:
                 self.rail.pop(0)
 
         slug = played.slug
-        all_burns = self.black_file + self.sealed_black_file
         if slug == "immunity_pardon" and phase == 1:
             self.pardoned_chair_next[knife_chair] = self.round + 1
         elif slug == "coronation" and phase == 1:
@@ -239,13 +235,7 @@ class DoubleLifeGame:
             self.counts["coronation_red_rebuttal"] += 1
         elif slug == "shadow_broker" and phase == 2:
             if len(self._living_chairs()) <= 3:
-                if all_burns:
-                    shred = self.rng.choice(all_burns)
-                    if shred in self.sealed_black_file:
-                        self.sealed_black_file.remove(shred)
-                    elif shred in self.black_file:
-                        self.black_file.remove(shred)
-                    self.counts["shadow_broker_shred"] += 1
+                self.counts["shadow_broker_red_coup"] += 1
             else:
                 self.counts["shadow_broker_p2_cancel"] += 1
         elif slug == "clemency" and phase == 2:
@@ -263,15 +253,13 @@ class DoubleLifeGame:
                 self.forced_compulsory_slate_next = True
                 self.counts["no_confidence_empty_rail_fallback"] += 1
         elif slug in {"open_gallery", "audit_the_vault"}:
-            if phase == 1 and all_burns:
-                pick = burned.id if (slug == "open_gallery" and self.phase1_rounds == 1) else self.rng.choice(all_burns)
+            if phase == 1 and readable:
+                pick = burned.id if (slug == "open_gallery" and self.phase1_rounds == 1 and burned.id in readable) else self.rng.choice(readable)
                 self.exposed_burns.add(pick)
-                if pick in self.sealed_black_file:
-                    self.counts["cover_up_exposed"] += 1
             elif phase == 2:
-                newly_exposed_sealed = set(self.sealed_black_file) - self.exposed_burns
-                self.exposed_burns.update(all_burns)
-                self.counts["cover_up_exposed"] += len(newly_exposed_sealed)
+                self.exposed_burns.update(readable)
+        elif slug == "whistleblower" and phase == 1 and readable:
+            self.exposed_burns.add(self.rng.choice(readable))
         elif slug == "austerity" and phase == 2:
             for pid in self._living_humans():
                 if self.humans[pid].clean_seals > 0:
@@ -286,12 +274,7 @@ class DoubleLifeGame:
             if self.humans[wielder_pid].broken_receipts_on_me > 0:
                 self.humans[wielder_pid].broken_receipts_on_me -= 1
             else:
-                others = [pid for pid in self._living_humans() if pid != wielder_pid and self.humans[pid].clean_seals > 0]
-                if others:
-                    target = self.rng.choice(others)
-                    self.humans[target].clean_seals -= 1
-                    self.humans[wielder_pid].clean_seals += 1
-                    self.counts["exec_priv_red_seal_steal"] += 1
+                self.counts["exec_priv_red_seal_void"] += 1
         elif "TBD" in side.text.upper():
             self.counts["dead_dispatch_plays"] += 1
 
@@ -306,7 +289,10 @@ class DoubleLifeGame:
             if len(h.dead_chairs) >= 2:
                 self.early_double_elim_humans.add(pid)
 
-        eligible = [c for c in living_chairs if not self.chairs[c].knife_used_p1]
+        if self.phase1_knife_rule == "no_back_to_back":
+            eligible = [c for c in living_chairs if c != self.prev_knife_chair]
+        else:
+            eligible = [c for c in living_chairs if not self.chairs[c].knife_used_p1]
         if not eligible:
             eligible = list(living_chairs)
 
@@ -412,8 +398,12 @@ class DoubleLifeGame:
                 cup_tally = Counter({c: 0 for c in leaders_pre})
                 for dc in self._dead_chairs():
                     owner_pid = self.chairs[dc].owner
-                    own_lead = [c for c in leaders_pre if self.chairs[c].owner == owner_pid]
-                    pick = self.rng.choice(own_lead) if own_lead else self.rng.choice(leaders_pre)
+                    if self.tiebreak_cup_bans_own and not self.self_vote_allowed:
+                        legal_cup = [c for c in leaders_pre if self.chairs[c].owner != owner_pid] or leaders_pre
+                        pick = self.rng.choice(legal_cup)
+                    else:
+                        own_lead = [c for c in leaders_pre if self.chairs[c].owner == owner_pid]
+                        pick = self.rng.choice(own_lead) if own_lead else self.rng.choice(leaders_pre)
                     cup.append(pick)
                     cup_tally[pick] += 1
                     if dc == self.first_victim_chair:
@@ -422,8 +412,12 @@ class DoubleLifeGame:
                 c_leaders = [c for c in leaders_pre if cup_tally[c] == cmx]
                 if fv_slip not in c_leaders and self.first_victim_chair is not None:
                     fv_owner = self.chairs[self.first_victim_chair].owner
-                    own_c = [c for c in c_leaders if self.chairs[c].owner == fv_owner]
-                    fv_live_pick = self.rng.choice(own_c) if own_c else self.rng.choice(c_leaders)
+                    if self.tiebreak_cup_bans_own and not self.self_vote_allowed:
+                        legal_live = [c for c in c_leaders if self.chairs[c].owner != fv_owner] or c_leaders
+                        fv_live_pick = self.rng.choice(legal_live)
+                    else:
+                        own_c = [c for c in c_leaders if self.chairs[c].owner == fv_owner]
+                        fv_live_pick = self.rng.choice(own_c) if own_c else self.rng.choice(c_leaders)
 
         ballot_res = resolve_phase1_ballot(
             slate,
@@ -454,8 +448,10 @@ class DoubleLifeGame:
         self.chairs[knife].knife_used_p1 = True
         self.chairs[knife].empty_suit = False
         self.humans[self.chairs[knife].owner].active_offices += 1
+        shield_clears_es = bool(self.ruleset.params.get("finale", {}).get("empty_suit_cleared_by_shield", False))
         for s in shields:
-            self.chairs[s].empty_suit = False
+            if shield_clears_es:
+                self.chairs[s].empty_suit = False
             self.humans[self.chairs[s].owner].active_offices += 1
 
         # Court: Draw 2 Dispatches + Shadow power activation + optional Seal pact
@@ -730,7 +726,7 @@ class DoubleLifeGame:
         self, *, winner: int, coup: bool, tiebreak: bool, decided_by: str, finalists: tuple[int, int]
     ) -> dict[str, Any]:
         fv_owner = self.chairs[self.first_victim_chair].owner if self.first_victim_chair else None
-        all_burns = set(self.black_file) | set(self.sealed_black_file)
+        all_burns = set(self.black_file)
         unique_burns = len(all_burns)
         unique_exposed = len(self.exposed_burns & all_burns)
         return {
@@ -782,7 +778,7 @@ def simulate_double_life_game(
     forbid_all_owned_chairs: bool | None = None,
     shadow_power_seal_cost: int | None = None,
     finale_tiebreak: str | None = None,
-    parliament_vote_mode: str = "per_chair",
+    parliament_vote_mode: str | None = None,
     policy: str = "smart",
 ) -> dict[str, Any]:
     return DoubleLifeGame(
@@ -810,7 +806,7 @@ def simulate_double_life(
     forbid_all_owned_chairs: bool | None = None,
     shadow_power_seal_cost: int | None = None,
     finale_tiebreak: str | None = None,
-    parliament_vote_mode: str = "per_chair",
+    parliament_vote_mode: str | None = None,
     policy: str = "smart",
 ) -> dict[str, Any]:
     """Run a reproducible batch of 3–4p Double Life games."""
@@ -862,7 +858,7 @@ def simulate_double_life(
         "succession_outranks_shield": succession_outranks_shield,
         "forbid_all_owned_chairs": forbid_all_owned_chairs,
         "finale_tiebreak": finale_tiebreak or "mode_default",
-        "parliament_vote_mode": parliament_vote_mode,
+        "parliament_vote_mode": parliament_vote_mode or "mode_default",
         "coup_rate": coups / games,
         "tiebreak_rate": ties / games,
         "early_double_elim_rate": early_de / games,
@@ -879,7 +875,7 @@ def simulate_double_life(
         "decided_by": dict(sorted(decided_by.items())),
         "event_counts": dict(sorted(event_counts.items())),
         "policy_and_limits": [
-            "Models Public + Secret Protege ownership, Shock Reveal, Phase-1 Succession (> #2 Shield in v3.3), Ownership Self-Vote Ban, No Ghost Stacking, ★ Cover-Up, and Dispatches.",
+            "Models Public + Secret Protege ownership, Shock Reveal, Phase-1 Succession (> #2 Shield), No Back-to-Back Knife, Ownership Self-Vote Ban (incl. Tiebreak Cup), No Ghost Stacking, unified Black File + Censor Redact, and Per-Player Finale.",
             "Truthfully measures any residual double-eliminations (0.0% under Succession > #2 Shield).",
             "Heuristic policy evidence only; does not establish human fun or social bluffing.",
         ],

@@ -68,8 +68,10 @@ def render_cards(ruleset: Ruleset, players: int) -> str:
         "",
         f"- Mode status: **{mode.status}**.",
         f"- Dispatches in this deal: **{len(dispatches)}**.",
-        "- **Cover-Up (★):** Playing a selfish `★` Dispatch (01–06) seals its burned partner card from Parliament unless cracked by #2 Spymaster, 08 Open Gallery, 15 Audit the Vault, #5 Prosecutor's 2-target fallback, or a Broken Receipt.",
-        "- **Pact Seals:** Investigator may give or receive at most **1** Seal-backed pact per Court; honored Seals return clean.",
+        "- **Unified Black File:** All Phase-1 burns stay sealed face-down until **The Quorum Flip** (when Parliament opens them together, except burns Redacted by `#3 Censor`). Phase-2 burns stay sealed until post-Finale unless cracked. Keep this 16-card sheet visible to all players.",
+        "- **Trade-Only Powers:** Always target a **consenting OTHER Living human player** (never yourself, never an unrevealed Shadow Chair, never an unwilling target).",
+        "- **Pact Seals:** Living players only; max **1** Seal-backed pact per Investigator per Court. Honored Seals return clean; all Gold Phase-1 Seals expire and return clean at **The Quorum Flip**.",
+        "- **Empty Suit:** Only holding **The Knife** clears `Empty Suit` (`-1` Finale vote if you never held the Knife). `#2 Shield` grants Cut protection only.",
         "- **Phase-1 Ties:** Round 1 uses a 30s runoff then earliest First-Call declarer. Round 2+ uses the Parliament Tiebreak Cup, then First Victim's starred slip (or live pick if eliminated).",
         "- Provisional cards are marked in the table; review linked open questions before printing for a human session.",
         "- This is a data-derived reference sheet, not a substitute for the rulebook.",
@@ -171,12 +173,14 @@ def render_player_handout(handout: dict[str, Any]) -> str:
         lines.append("No private assignment.")
     lines.append("")
     lines.append("QUICK REMINDERS")
-    lines.append("  - Pact Seals: max 1 Seal-backed pact per Investigator per Court; honored Seals return clean.")
-    lines.append("  - Cover-Up (★): playing a selfish ★ Dispatch (01–06) seals its burned partner from Parliament until exposed or post-Finale.")
+    lines.append("  - Unified Black File: Phase-1 burns stay sealed until The Quorum Flip (except Censor Redactions); Phase-2 burns stay sealed until post-Finale unless cracked.")
+    lines.append("  - Trade-Only Powers: target a consenting OTHER Living human player (never yourself, never an unrevealed Shadow Chair, never unwilling).")
+    lines.append("  - Pact Seals: Living players only; max 1 per Investigator per Court; Gold Phase-1 Seals expire and return clean at The Quorum Flip.")
+    lines.append("  - Empty Suit: ONLY holding The Knife clears Empty Suit (-1 Finale vote if never held).")
     lines.append("  - Phase-1 ties: R1 = 30s runoff -> earliest declarer; R2+ = Tiebreak Cup -> First Victim starred slip (or live pick).")
     if handout["mode"] == "double_life":
-        lines.append("  - Double Life Phase 1: NEVER vote for ANY Chair you own (Public or Secret Protege) or nominated. Shadow powers are FREE once/round (Trade-Only).")
-        lines.append("  - Double Life Succession: before The Flip, 1-dead players cannot lose their 2nd Chair (Succession outranks #2 Shield). Phase 2/Finale allows voting for your own Chair.")
+        lines.append("  - Double Life Phase 1: NEVER vote for ANY Chair you own (Public or Secret Protege) or nominated — including Tiebreak Cup. Unified No Back-to-Back Knife. Shadow powers are FREE once/round (Trade-Only).")
+        lines.append("  - Double Life Succession & Finale: before The Flip, 1-dead players cannot lose their 2nd Chair (Succession outranks #2 Shield). Finale is 1 vote per human (including Finalists); ties break by Active Offices, then First Victim.")
     lines.append("Keep any secret information on this handout private.")
     lines.append("")
     return "\n".join(lines)

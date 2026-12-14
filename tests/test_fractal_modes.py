@@ -56,10 +56,13 @@ class DoubleLifeTests(unittest.TestCase):
         self.assertEqual(v33_4p["early_double_elim_rate"], 0.0)
         self.assertEqual(v33_4p["succession_fallback_rate"], 0.0)
 
-    def test_activity_tiebreak_and_free_shadow_powers(self) -> None:
+    def test_activity_tiebreak_per_player_finale_and_free_shadow_powers(self) -> None:
         res = simulate_double_life(3, games=500, seed=101)
         self.assertEqual(res["dead_dispatch_plays"], 0)
+        self.assertEqual(res["coup_rate"], 0.0)
         self.assertGreater(res["shadow_power_activation_rate"], 0.3)
+        self.assertGreater(res["decided_by"].get("active_offices", 0), 0)
+        self.assertGreaterEqual(res["tiebreak_rate"], 0.05)
         self.assertLessEqual(abs(res["fv_owner_win_rate"] - (1.0 / 3.0)), 0.08)
 
 
@@ -109,44 +112,70 @@ class UpgradedCouncilAndDispatcherTests(unittest.TestCase):
             res = simulate_any_mode(players, games=5, seed=1234 + players)
             self.assertIn("rules_version", res)
 
-    def test_cover_up_seals_selfish_burn_and_anti_corruption_cracks_it(self) -> None:
+    def test_unified_black_file_opens_at_flip_and_censor_redacts_burn(self) -> None:
         game = RandomCouncilGame(5, seed=77)
-        # Force draw of 02 Immunity Pardon (selfish) + 07 Iron Shield (non-selfish)
+        # Force draw of 02 Immunity Pardon + 07 Iron Shield
         game.deck = [7, 2]
         game.players[1].archetype = "BACKSTABBER"
-        # Ensure Spymaster doesn't steal randomness during deterministic setup
         game.players[2].used_power_game = True
         game._play_or_repeal(1, 1)
-        self.assertIn(7, game.sealed_black_file)
-        self.assertNotIn(7, game.black_file)
-        # Ordinary Cut read sees only open black_file (empty), NOT sealed_black_file!
+        # Unified Black File holds the burn; #3 Censor Redacts during Court BEFORE the Cut!
+        self.assertIn(7, game.black_file)
+        game.rail.clear()
+        game.last_burned_card = 7
+        game.players[3].used_power_round = False
+        game._use_minister_power(3, 1)
+        self.assertIn(7, game.redacted_black_file)
+        self.assertNotIn(7, game._readable_black_file())
+        # Phase-1 Cut does NOT auto-open The Black File until The Quorum Flip.
         game._cut(1)
-        cut_read = next(e for e in game.events if e["event"] == "black_file_read_by_cut")
-        self.assertNotIn(7, cut_read["cards"])
-        # Open Gallery cracks the sealed Cover-Up!
-        game._apply_card_effect(1, game.ruleset.dispatch("open_gallery"), 1)
-        self.assertIn(7, game.public_black_file)
-        self.assertGreater(game.counts["cover_up_exposed"], 0)
+        self.assertEqual(game.counts["black_file_read_by_cut"], 0)
 
-    def test_v33_dispatch_and_chair_fallbacks(self) -> None:
+    def test_v34_equilibrium_mechanics_and_final_p1_fallbacks(self) -> None:
+        from quorum.gameplay import Pact
+
         game = RandomCouncilGame(5, seed=88)
-        # 16 GOLD on empty Rail -> Compulsory Slate + First-Call transfer
+        # Knife-only Empty Suit: Shield alone does NOT clear Empty Suit!
+        game.players[2].empty_suit = True
+        game._cut(1, ballot_shields={2})
+        self.assertFalse(game.players[1].empty_suit)
+        self.assertTrue(game.players[2].empty_suit)
+
+        # Final Phase-1 round (4L / 1D -> next Cut hits 3L/2D Flip)
+        self.assertTrue(game._is_final_phase1_round())
+
+        # 11 Austerity GOLD on final Phase-1 round -> strips current Shield holder
+        game._apply_card_effect(1, game.ruleset.dispatch("austerity"), 1)
+        self.assertTrue(game.strip_current_shield_this_cut)
+
+        # 07 Iron Shield GOLD on final Phase-1 round -> protects 1 other Living Chair
+        game._apply_card_effect(1, game.ruleset.dispatch("iron_shield"), 1)
+        self.assertEqual(len(game.iron_shield_protected_this_cut), 1)
+
+        # 16 No Confidence GOLD on empty Rail & final Phase-1 round -> waives P2 back-to-back
         game.rail.clear()
         game._apply_card_effect(1, game.ruleset.dispatch("no_confidence"), 1)
-        self.assertTrue(game.forced_compulsory_slate_next)
-        self.assertIsNotNone(game.next_first_call_override)
+        self.assertTrue(game.waive_all_p2_back_to_back)
 
-        # 01 RED with 0 Receipts -> steals 1 Clean Seal from a rival
-        before_seals = game.players[1].clean_seals
+        # #1 Whip on final Phase-1 round -> grants consenting Dead juror +1 Red Parliament vote
+        game.players[1].used_power_round = False
+        game._use_minister_power(1, 1)
+        self.assertEqual(game.counts["whip_phase2_parliament_vote"], 1)
+
+        # 01 RED with 0 Receipts -> cleanly voids 1 active Clean Pact Seal
+        game.pacts.append(Pact(owner=2, holder=3, protected_chair=3, round_made=1, expires_round=3))
+        game.players[2].clean_seals = 2
         game._apply_card_effect(1, game.ruleset.dispatch("executive_privilege"), 2)
-        self.assertEqual(game.players[1].clean_seals, before_seals + 1)
+        self.assertEqual(game.counts["executive_privilege_pact_voided"], 1)
+        self.assertEqual(game.players[2].clean_seals, 3)
 
-        # 05 RED at 3 Living -> shreds a card from Black File / Sealed File
+        # 05 RED at 3 Living -> steals a Chair power OR forces 1 open juror first Finale vote
         game.living = {1, 2, 3}
-        game.sealed_black_file = [9]
         game._apply_card_effect(1, game.ruleset.dispatch("shadow_broker"), 2)
-        self.assertEqual(game.sealed_black_file, [])
-        self.assertEqual(game.counts["black_file_card_shredded"], 1)
+        self.assertEqual(
+            game.counts["shadow_broker_red_power_stolen"] + game.counts["shadow_broker_red_first_open_juror"],
+            1,
+        )
 
         # 06 RED at 3 Living -> self-only Clean Slate protects only Investigator
         game.receipts.append(Receipt(1, holder=4, betrayer=1))

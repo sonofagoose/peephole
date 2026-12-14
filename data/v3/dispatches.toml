@@ -1,19 +1,18 @@
-# QUORUM v3.3 — Classified Dispatch Deck (SOURCE OF TRUTH for Dispatch data)
+# QUORUM v3.4 — Classified Dispatch Deck (SOURCE OF TRUTH for Dispatch data)
 #
 # Every card is DUAL-MODE: a GOLD side (Phase 1) and a RED side (Phase 2 / Finale).
-# The Investigator draws 2, plays 1 (the side matching the current board), burns 1
-# face-down into The Black File.
+# The Investigator draws 2, plays 1 (matching the current board), burns 1 face-down into
+# The Black File. One unified Black File stack: sealed during Phase 1 until The Quorum Flip
+# (when Parliament reads all non-redacted Phase-1 burns); Phase-2 burns remain sealed until
+# post-Finale unless cracked by #2 Spymaster, 08 Open Gallery, 14 Whistleblower, 15 Audit,
+# or a Broken Receipt. Every player sees the public 16-card Dispatch sheet at setup.
 #
-# selfish = true  -> one of the 6 "Selfish Temptation" cards (★). Playing a ★ card
-#                    slides its burned partner into the SEALED Cover-Up slot (DL-0013):
-#                    Parliament cannot read it unless exposed by #2 Spymaster, 08 Open
-#                    Gallery, 15 Audit the Vault, #5 Prosecutor's 2-target fallback, or
-#                    a Broken Receipt (otherwise revealed post-Finale).
+# selfish = true  -> one of the 6 "Selfish Temptation" cards (★) offering greedy personal equity.
 # kind    = "decree" (stays on the Precedent Rail until repealed) | "shock" (resolve, discard)
 # min_players: card only enters the deck at this headcount or higher.
 # status: "canonical" | "provisional" (see ministers.toml)
 
-version = "3.3"
+version = "3.4"
 
 [[dispatch]]
 id = 1
@@ -21,8 +20,8 @@ slug = "executive_privilege"
 name = "Executive Privilege"
 selfish = true
 status = "canonical"
-gold = { kind = "shock", text = "Immediately reclaim 1 of your own Clean Seals held by anyone, cancelling that promise with NO Perjury." }
-red = { kind = "shock", text = "Erase 1 Broken Receipt pinned to you right now — OR if you have none, steal 1 Clean Seal from any Living rival." }
+gold = { kind = "shock", text = "Reclaim 1 of your own Clean Seals held by anyone (no Perjury) — OR if you have none out, secretly peek at the top 2 Dispatches of the deck and reorder them." }
+red = { kind = "shock", text = "Erase 1 Broken Receipt pinned to you right now — OR if you have none, void 1 active Clean Pact Seal on the table cleanly (no Perjury)." }
 
 [[dispatch]]
 id = 2
@@ -40,7 +39,7 @@ slug = "blackmail_dossier"
 name = "Blackmail Dossier"
 selfish = true
 status = "canonical"
-gold = { kind = "shock", text = "Force any 1 Living player to immediately hand you 1 Clean Seal (or be banned from the next Slate)." }
+gold = { kind = "shock", text = "Force any 1 Living player to immediately hand you 1 Clean Seal — or be banned from the next Slate (or next Phase-2 Red Knife election)." }
 red = { kind = "shock", text = "Peek secretly at 1 Parliament member's Finale lean (they must whisper it truthfully), OR strip 1 player's Broken Receipt against you." }
 
 [[dispatch]]
@@ -49,9 +48,9 @@ slug = "coronation"
 name = "Coronation"
 selfish = true
 status = "canonical"
-gold = { kind = "decree", text = "Waive your Phase-1 Knife cap: you may run for the Knife a second time." }
+gold = { kind = "decree", text = "Waive your Knife cap: you may run for the Knife a second time in Phase 1 — OR waive no-back-to-back in the next Phase-2 election." }
 red = { kind = "shock", text = "Royal Prerogative: waive no-back-to-back for the next Phase-2 election (if any), AND if you reach the Finale you get a +30s solo closing rebuttal after Q&A." }
-notes = "v3.3 (DL-0012): replaces dead/unclear Phase-2 tie-swap text (OQ-008, OQ-023) with live Final-Cut and multi-round teeth."
+notes = "v3.4 (DL-0015): live in final Phase-1 round, multi-round Phase 2, and Final Cut."
 
 [[dispatch]]
 id = 5
@@ -60,8 +59,8 @@ name = "Shadow Broker"
 selfish = true
 status = "canonical"
 gold = { kind = "shock", text = "Steal and immediately use 1 Living Chair's unused Trade-Only Power (even on yourself!)." }
-red = { kind = "shock", text = "Black Market: if 4+ Living remain, cancel 1 Parliament member's next Red Parliament vote. On the Final Cut (3 Living -> 2), instead privately read the entire Black File (including Sealed Cover-Ups) and shred 1 card from it permanently." }
-notes = "Deliberate exception to the Trade-Only pillar (OQ-018). v3.3 (DL-0012): Final-Cut Black File shred eliminates 3p/5p dead text (OQ-023)."
+red = { kind = "shock", text = "Shadow Coup: if 4+ Living remain, cancel 1 Parliament member's next Red Parliament vote. On the Final Cut (3 Living -> 2), instead steal and immediately use ANY 1 Living or Dead Chair's power (even on yourself!) OR force 1 Parliament juror to cast their Finale vote FIRST, face-up." }
+notes = "Deliberate exception to the Trade-Only pillar (OQ-018). v3.4 (DL-0015): gives genuine Final-Cut survival/Finale leverage."
 
 [[dispatch]]
 id = 6
@@ -79,7 +78,7 @@ slug = "iron_shield"
 name = "Iron Shield"
 selfish = false
 status = "canonical"
-gold = { kind = "decree", text = "Tied 2nd-place candidates BOTH earn a Shield." }
+gold = { kind = "decree", text = "Tied 2nd-place candidates BOTH earn a Shield. On the final Phase-1 round before The Flip, instead protect 1 other Living Chair (not yourself) from this round's Cut." }
 red = { kind = "shock", text = "Investigator may secretly grant +1 Finale tiebreak priority to one Finalist (if not tied, void)." }
 
 [[dispatch]]
@@ -97,7 +96,7 @@ slug = "sunshine_act"
 name = "Sunshine Act"
 selfish = false
 status = "canonical"
-gold = { kind = "decree", text = "Open Ballots: all Living votes cast face-up." }
+gold = { kind = "decree", text = "Open Ballots: all Living votes cast face-up (persists at The Flip as Open Jury: Parliament votes face-up)." }
 red = { kind = "decree", text = "Open Jury: all Parliament Phase-2 and Finale votes cast face-up." }
 
 [[dispatch]]
@@ -115,7 +114,7 @@ slug = "austerity"
 name = "Austerity"
 selfish = false
 status = "canonical"
-gold = { kind = "decree", text = "Shields Suspended: 2nd place wins no Shield." }
+gold = { kind = "decree", text = "Shields Suspended: 2nd place wins no Shield. On the final Phase-1 round before The Flip, instead immediately strip the current Shield holder's protection this Court." }
 red = { kind = "shock", text = "Every Living player discards 1 Clean Seal into the box." }
 
 [[dispatch]]
@@ -142,7 +141,7 @@ slug = "whistleblower"
 name = "Whistleblower"
 selfish = false
 status = "canonical"
-gold = { kind = "shock", text = "Everyone holding another player's Clean Seal raises it overhead." }
+gold = { kind = "shock", text = "Everyone holding another player's Clean Seal raises it overhead — AND the Speaker privately peeks at 1 random card in The Black File." }
 red = { kind = "shock", text = "Everyone holding ANY Seal (Clean or Broken) raises it overhead and states who gave it to them." }
 
 [[dispatch]]
@@ -160,7 +159,7 @@ slug = "no_confidence"
 name = "No Confidence"
 selfish = false
 status = "canonical"
-gold = { kind = "shock", text = "Repeal ALL active Decrees on the Rail. If the Rail is empty, instead pass the First-Call Token to any Living player and force a Compulsory Slate next round." }
+gold = { kind = "shock", text = "Repeal ALL active Decrees on the Rail. If the Rail is empty, pass First-Call and force a Compulsory Slate next round (or on the final Phase-1 round, waive no-back-to-back so all 3 Living may run in Phase 2)." }
 red = { kind = "shock", text = "Forced Redo: Parliament immediately takes a new 60s collective floor Q&A before the Final Cut." }
 
 # ---------------------------------------------------------------------------

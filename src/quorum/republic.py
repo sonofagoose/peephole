@@ -285,8 +285,9 @@ class RepublicGame:
         shields = set(res.shields)
         self.players[inv].knife_used_p1 = True
         self.players[inv].empty_suit = False
-        for s in shields:
-            self.players[s].empty_suit = False
+        if bool(self.ruleset.params.get("finale", {}).get("empty_suit_cleared_by_shield", False)):
+            for s in shields:
+                self.players[s].empty_suit = False
 
         # Pact & betrayal approximation (max 1 Seal per Court)
         pact_target: int | None = None

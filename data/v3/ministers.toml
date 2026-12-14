@@ -1,13 +1,14 @@
-# QUORUM v3.3 — Minister Chairs (SOURCE OF TRUTH for Minister data)
+# QUORUM v3.4 — Minister Chairs (SOURCE OF TRUTH for Minister data)
 #
-# Pillar: every power is TRADE-ONLY: once per round, targeting or granted to a
-# DIFFERENT Chair, never yourself. (Exception by design: Dispatch 05 SHADOW BROKER.)
+# Pillar: every power is CONSENSUAL TRADE-ONLY: once per round (Spymaster once per game),
+# granted to a CONSENTING OTHER Living human player — never yourself, never an unrevealed
+# Shadow Chair, never an unwilling target. (Exception by design: Dispatch 05 SHADOW BROKER.)
 #
 # status: "canonical"   = part of the current v3 ruleset
 #         "provisional" = carried forward from an older version, not re-reviewed for v3
 # Edit here first, then update design/rules/quorum-v3.md (see design/workflows/rules-change.md).
 
-version = "3.3"
+version = "3.4"
 
 [[minister]]
 chair = 1
@@ -15,8 +16,8 @@ slug = "whip"
 name = "The Whip"
 status = "canonical"
 frequency = "once_per_round"
-power = "Grant another Living Chair +1 extra Ballot on the next Phase-1 election — OR in Phase 2, +30s extra Private Audience time with Parliament."
-notes = "v3.3 (DL-0012): adds Phase-2 Audience extension so Whip stays live after The Flip."
+power = "For a consenting other Living human: grant +1 extra Living Ballot on the next Phase-1 election — OR if no Phase-1 election remains, grant a consenting Dead Parliament juror +1 extra non-Finale Red Parliament Ballot."
+notes = "v3.4 (DL-0015): live in every round (including final Phase-1 Court and Phase 2) with zero Audience mismatch."
 
 [[minister]]
 chair = 2
@@ -24,8 +25,8 @@ slug = "spymaster"
 name = "The Spymaster"
 status = "canonical"
 frequency = "once_per_game"
-power = "ONCE PER GAME: during The Court (after the Investigator draws and burns), let another Living Chair privately inspect the card just burned (even a ★ Cover-Up burn)."
-notes = "v3.3 (DL-0013): moved from pre-draw to post-draw mid-Court audit so it is a live trading chip and the primary counter to ★ Cover-Up burns."
+power = "ONCE PER GAME: during any Court, let a consenting other Living human inspect ANY 1 face-down card in The Black File and choose to keep it secret OR flip it face-up permanently."
+notes = "v3.4 (DL-0015): can inspect any round's burn and publicly expose a liar (ends unverifiable private-peek he-said/she-said)."
 
 [[minister]]
 chair = 3
@@ -33,8 +34,8 @@ slug = "censor"
 name = "The Censor"
 status = "canonical"
 frequency = "once_per_round"
-power = "For another Chair: suspend 1 active Decree this round, mute 1 player for the final 60s of The Court, OR block 1 Pact Seal from being signed this Court."
-notes = "v3.3 (DL-0012): adds Seal-block option so Censor stays lethal even on an empty Precedent Rail."
+power = "For a consenting other Living human: suspend 1 active Decree through the end of the NEXT round, OR REDACT (permanently bury face-down, unreadable even at The Flip) the card just burned into The Black File."
+notes = "v3.4 (DL-0015): replaces abusive Seal-blocking / dead muting with consensual hush-money Redaction and unambiguous Decree suspension."
 
 [[minister]]
 chair = 4
@@ -42,8 +43,8 @@ slug = "envoy"
 name = "The Envoy"
 status = "canonical"
 frequency = "once_per_round"
-power = "For another Chair: swap 1 Chair off a full 3-seat Slate (if an off-Slate eligible Chair exists), break a #2 Shield tie in their favor, OR grant them the First-Call Token next round (in Phase 2: let them go LAST in Private Audiences)."
-notes = "v3.3 (DL-0012): fixes 5p Round-2 and Phase-2 dead zones with First-Call / Last-Audience fallback."
+power = "For a consenting other Living human: swap 1 Chair off a full 3-seat Slate (if off-Slate eligible exists), break a #2 Shield tie in their favor, grant LAST Phase-2 Private Audience, OR grant the closing rebuttal word in Finale Q&A."
+notes = "v3.4 (DL-0015): live across R1, R2, and R3 Red Court with zero dead modes."
 
 [[minister]]
 chair = 5
@@ -51,8 +52,8 @@ slug = "prosecutor"
 name = "The Prosecutor"
 status = "canonical"
 frequency = "once_per_round"
-power = "For another Chair — BINDING LOCK: at 60s left in The Court, the Investigator must narrow their Cut to 2 unprotected targets and Cut one. If only 2 unprotected targets exist, the Investigator must choose: reveal their burned card face-up right now (breaking any ★ Cover-Up) OR lock their final Cut target at 60s left."
-notes = "v3.3 (DL-0012): adds 2-target fallback so Prosecutor is live in shielded 4L and 3L Final Cuts."
+power = "For a consenting other Living human (Subpoena): at 60s left in The Court, the Investigator must narrow their Cut to 2 unprotected targets (or lock their final target if 2 or fewer remain) AND declare their burned card under oath — if later exposed as a lie, the beneficiary pins a Broken Receipt on them."
+notes = "v3.4 (DL-0015): gives R1–R3 teeth, fixes the <=2 target edge, and ties Black File lies directly to Perjury stakes."
 
 [[minister]]
 chair = 6

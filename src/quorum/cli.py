@@ -242,7 +242,7 @@ def build_parser() -> argparse.ArgumentParser:
         choices=("activity_then_fv", "clean_seals_then_fv", "first_victim"),
         default=None,
     )
-    simulate.add_argument("--parliament-vote-mode", choices=("per_chair", "per_player"), default="per_chair")
+    simulate.add_argument("--parliament-vote-mode", choices=("per_chair", "per_player"), default=None)
     simulate.add_argument("--houses", type=int, default=None, help="Republic parallel House count")
     simulate.add_argument("--bloc-placement", choices=("same_house", "split_houses"), default="same_house")
     simulate.add_argument("--trace", action="store_true", help="include one game's event trace; requires --games 1")

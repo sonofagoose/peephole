@@ -1,11 +1,11 @@
-# QUORUM v3.3 — Modes by Player Count (The Identity Gradient)
+# QUORUM v3.4 — Modes by Player Count (The Identity Gradient)
 #
 # status: "flagship"     = intended flagship; prioritize human playtests
 #         "retest"       = patched in v3, needs human re-test before going on the box
 #         "experimental" = bonus/spinoff mode; verified in simulation, needs human test
 #         "concept"      = topology locked, cross-House Gallery rules still open (OQ-016)
 
-version = "3.3"
+version = "3.4"
 
 [[mode]]
 id = "shadow_duel"
@@ -31,15 +31,19 @@ min_players = 3
 max_players = 4
 status = "retest"
 runtime_minutes = [30, 45]
-chairs_per_player = 2         # 1 Public Chair + 1 Secret Protege
+chairs_per_player = 2                  # 1 Public Chair + 1 Secret Protege
+phase1_knife_rule = "no_back_to_back"  # v3.4 (DL-0015): unified rule; eliminates 3p Round 3 forced 2-Chair ballot
 phase1_succession = true
 phase1_succession_outranks_shield = true
 phase1_forbid_all_owned_chairs = true
-shadow_power_seal_cost = 0    # v3.3 (DL-0011): free once per round (Trade-Only), removing Seal-hoarding tax
+phase1_self_vote_ban_includes_tiebreak_cup = true
+shadow_power_seal_cost = 0             # free once per round (consensual Trade-Only)
 ghost_ballot_only_when_public_seat_dies = true
+coup_enabled = false                   # v3.4 (DL-0015): removed unreachable Coup text (Succession guarantees 1L/1D Flip)
+finale_vote_mode = "per_player"        # v3.4 (DL-0015): 1 Finale vote per human -> 2-1 raw in 3p so Empty Suit/Active Offices matter
 finale_tiebreak_order_3p = ["most_active_offices", "first_victim"]
 finale_tiebreak_order_4p = ["first_victim"]
-notes = "3p uses Chairs 1-6, 4p uses Chairs 1-8 (includes provisional #8 Treasurer). v3.3 (DL-0011): Succession strictly outranks #2 Shield (0% pre-Flip double-elims), bans voting for any owned Chair in Phase 1, makes Shadow powers free once/round, and replaces Clean-Seal hoarding tiebreak with Active Offices (Knives + Shields earned)."
+notes = "3p uses Chairs 1-6, 4p uses Chairs 1-8 (includes provisional #8 Treasurer). v3.4 (DL-0015): unified No Back-to-Back Knife, per-human Finale votes (breaks 3-1 poisoned chalice), removed unreachable Coup text, Succession > #2 Shield (0% pre-Flip double-elims)."
 
 [[mode]]
 id = "council"
@@ -50,7 +54,7 @@ status = "flagship"
 runtime_minutes = [35, 60]
 chairs = "one_per_player"     # Chairs 1..N
 snap_purge = false
-notes = "Intended flagship. v3.3 (DL-0012/0013): scrubbed 5p dead-text RED Dispatches, closed Chair #1-#5 dead zones, added ★ Cover-Up sealed burns & post-draw Spymaster audit. Zero human playtests so far."
+notes = "Intended flagship. v3.4 (DL-0015): one Black File sealed until Flip, Knife-only Empty Suit clearance, consensual Living-human Trade-Only Chairs #1-#5, Gold Seals expire at Flip, zero dead-text Dispatches across all rounds. Ready for first human 5p table (OQ-020)."
 
 [[mode]]
 id = "full_council"
